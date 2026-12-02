@@ -1,5 +1,8 @@
 /* @ts-self-types="./gjh_wasm.d.ts" */
 
+/**
+ * The interactive tiling session exposed to JS.
+ */
 export class TilingSession {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
@@ -10,6 +13,46 @@ export class TilingSession {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_tilingsession_free(ptr, 0);
+    }
+    /**
+     * Resolve a permalink payload and apply it in one call.
+     * @param {string} hash
+     * @returns {string | undefined}
+     */
+    applyPermalink(hash) {
+        const ptr0 = passStringToWasm0(hash, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.tilingsession_applyPermalink(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        let v2;
+        if (ret[0] !== 0) {
+            v2 = getStringFromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v2;
+    }
+    /**
+     * Push a `state` JSON into the session with the exact setter sequence
+     * the web app always used. Returns the `rosetteInfo` JSON when rosettes
+     * are on.
+     * @param {string} json
+     * @returns {string | undefined}
+     */
+    applyState(json) {
+        const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.tilingsession_applyState(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        let v2;
+        if (ret[0] !== 0) {
+            v2 = getStringFromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v2;
     }
     /**
      * Short git commit hash of the rust-gomjauhogg revision this WASM was
@@ -39,6 +82,23 @@ export class TilingSession {
         let deferred1_1;
         try {
             const ret = wasm.tilingsession_currentConfig(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * The web app's defaults table as JSON (the `state` object of `app.js`).
+     * Rust owns it: `gjh_engine::web_state::default_web_state`.
+     * @returns {string}
+     */
+    static defaultState() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.tilingsession_defaultState();
             deferred1_0 = ret[0];
             deferred1_1 = ret[1];
             return getStringFromWasm0(ret[0], ret[1]);
@@ -143,6 +203,33 @@ export class TilingSession {
      */
     render(ctx) {
         wasm.tilingsession_render(this.__wbg_ptr, ctx);
+    }
+    /**
+     * Decode a permalink payload (URL hash without `#`) in web-compat mode.
+     * Returns `{"state": ..., "hadStarColors": bool}` as JSON; throws on an
+     * undecodable payload.
+     * @param {string} hash
+     * @returns {string}
+     */
+    static resolveState(hash) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(hash, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.tilingsession_resolveState(ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
     }
     /**
      * Lee's ideal code angles for the rosette-eligible tiles of the current
@@ -391,7 +478,6 @@ export class TilingSession {
         return v1;
     }
     /**
-     * Render the current state to an SVG document and return it as a string.
      * Diagnostic counters for the most recent weave build, as a JSON string.
      * Shape: `{"tile_motif": {...} | null, "star_motif": {...} | null,
      * "rosette_weave_fallbacks": N}`, where N counts rosette tiles that fell
@@ -418,6 +504,10 @@ if (Symbol.dispose) TilingSession.prototype[Symbol.dispose] = TilingSession.prot
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
+        __wbg_Error_bce6d499ff0a4aff: function(arg0, arg1) {
+            const ret = Error(getStringFromWasm0(arg0, arg1));
+            return ret;
+        },
         __wbg___wbindgen_throw_9c31b086c2b26051: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
@@ -569,6 +659,49 @@ function handleError(f, args) {
     }
 }
 
+function passStringToWasm0(arg, malloc, realloc) {
+    if (realloc === undefined) {
+        const buf = cachedTextEncoder.encode(arg);
+        const ptr = malloc(buf.length, 1) >>> 0;
+        getUint8ArrayMemory0().subarray(ptr, ptr + buf.length).set(buf);
+        WASM_VECTOR_LEN = buf.length;
+        return ptr;
+    }
+
+    let len = arg.length;
+    let ptr = malloc(len, 1) >>> 0;
+
+    const mem = getUint8ArrayMemory0();
+
+    let offset = 0;
+
+    for (; offset < len; offset++) {
+        const code = arg.charCodeAt(offset);
+        if (code > 0x7F) break;
+        mem[ptr + offset] = code;
+    }
+    if (offset !== len) {
+        if (offset !== 0) {
+            arg = arg.slice(offset);
+        }
+        ptr = realloc(ptr, len, len = offset + arg.length * 3, 1) >>> 0;
+        const view = getUint8ArrayMemory0().subarray(ptr + offset, ptr + len);
+        const ret = cachedTextEncoder.encodeInto(arg, view);
+
+        offset += ret.written;
+        ptr = realloc(ptr, len, offset, 1) >>> 0;
+    }
+
+    WASM_VECTOR_LEN = offset;
+    return ptr;
+}
+
+function takeFromExternrefTable0(idx) {
+    const value = wasm.__wbindgen_externrefs.get(idx);
+    wasm.__externref_table_dealloc(idx);
+    return value;
+}
+
 let cachedTextDecoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
 cachedTextDecoder.decode();
 const MAX_SAFARI_DECODE_BYTES = 2146435072;
@@ -582,6 +715,21 @@ function decodeText(ptr, len) {
     }
     return cachedTextDecoder.decode(getUint8ArrayMemory0().subarray(ptr, ptr + len));
 }
+
+const cachedTextEncoder = new TextEncoder();
+
+if (!('encodeInto' in cachedTextEncoder)) {
+    cachedTextEncoder.encodeInto = function (arg, view) {
+        const buf = cachedTextEncoder.encode(arg);
+        view.set(buf);
+        return {
+            read: arg.length,
+            written: buf.length
+        };
+    };
+}
+
+let WASM_VECTOR_LEN = 0;
 
 let wasmModule, wasmInstance, wasm;
 function __wbg_finalize_init(instance, module) {

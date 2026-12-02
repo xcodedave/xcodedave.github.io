@@ -7,7 +7,7 @@
 
 import init, { TilingSession } from "./pkg/gjh_wasm.js";
 import { hexToRgb, minedPaletteFromQuad } from "./lib/color.js";
-import { encodeState, decodeStateInto, urlSafeAtob } from "./lib/url-state.js";
+import { encodeState } from "./lib/url-state.js";
 import { download, triggerDownload } from "./lib/download.js";
 
 // Backing-store pixel ratio, capped at 2: a 3x phone screen would otherwise
@@ -20,61 +20,24 @@ const RESET_ZOOM = 1.0;
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 6.0;
 
-// Default per-shape tile palette. Mirrors `default_palette()` in
-// `crates/gjh-wasm/src/lib.rs` so the colour pickers match what the wasm
-// session actually starts with.
-const DEFAULT_TILE_PALETTE = {
-  3: "#abc6d5",
-  4: "#f0ebdc",
-  6: "#cdaf8c",
-  8: "#b49178",
-  12: "#9b7864",
-};
+// Defaults of the colour roles. Rust owns the defaults table
+// (`TilingSession.defaultState()`, gjh-engine `default_web_state`); these are
+// read from it once at init and are used by the palette dice and the colour
+// resets. The wasm session starts with the same values.
+let DEFAULT_TILE_PALETTE = {};
 const FALLBACK_TILE_COLOR = "#dcdcdc";
 // Defaults of the non-star colour roles. A mined dice roll resets to these so
 // a mined palette never mixes with a previously generated one.
-const DEFAULT_TILE_RIBBON_FILL = "#ffffff";
-const DEFAULT_TILE_RIBBON_STROKE = "#202020";
-const DEFAULT_BACKGROUND = "#ffffff";
+let DEFAULT_TILE_RIBBON_FILL = "";
+let DEFAULT_TILE_RIBBON_STROKE = "";
+let DEFAULT_BACKGROUND = "";
 // Share of dice rolls that use the seeded generator (the rest use the mined set).
 const GEN_SHARE = 0.5;
 
-const state = {
-  panX: 0,
-  panY: 0,
-  zoom: RESET_ZOOM,
-  configIdx: 52,
-  angleDeg: 30,
-  tileBandWidth: 4,
-  starBandWidth: 4,
-  showStars: true,
-  showTiles: false,
-  tileWeave: false,
-  starWeave: true,
-  harmonicSnap: true,
-  // KS04 rosette design element (see the Rosettes section). Angle is the
-  // shared star angle; these are the rosette-specific controls.
-  showRosettes: false,
-  rosetteH: 1,
-  rosettePhiDeg: 0,
-  rosetteS: 3,
-  // Sorted list of "harmonic" star-contact angles (in degrees) for the
-  // currently loaded tiling: union of `k * 180/n` for each polygon edge
-  // count n. Rebuilt on every config switch.
-  harmonics: [],
-  // Mutable colour state — initialised from the input defaults below.
-  tilePalette: { ...DEFAULT_TILE_PALETTE },
-  starFill: "#ebd7af",
-  interstitialFill: "#c8643c",
-  // Per-layer ribbon colours. Defaults reproduce the prior "background body +
-  // polygon-stroke rails" look so users on existing hashes see no visual
-  // change until they pick a colour.
-  starRibbonFill: "#ffffff",
-  starRibbonStroke: "#c82020",
-  tileRibbonFill: DEFAULT_TILE_RIBBON_FILL,
-  tileRibbonStroke: DEFAULT_TILE_RIBBON_STROKE,
-  background: DEFAULT_BACKGROUND,
-};
+// The app state. Filled at init from `defaultState()` and then from the
+// permalink (`Object.assign(state, ...)`: the object is captured by closures
+// and handlers and is never rebound).
+const state = {};
 
 async function main() {
   await init();
@@ -96,20 +59,24 @@ async function main() {
   // if it did, the user followed a permalink and we must not override
   // their colours with the launch randomiser. If not, we'll pick a random
   // palette once the curated palette set finishes loading.
+  const defaults = JSON.parse(TilingSession.defaultState());
+  DEFAULT_TILE_PALETTE = { ...defaults.tilePalette };
+  DEFAULT_TILE_RIBBON_FILL = defaults.tileRibbonFill;
+  DEFAULT_TILE_RIBBON_STROKE = defaults.tileRibbonStroke;
+  DEFAULT_BACKGROUND = defaults.background;
+  Object.assign(state, defaults);
+
   let hashHadStarColors = false;
   const hasHash = location.hash && location.hash.length > 1;
   if (hasHash) {
-    const encoded = location.hash.slice(1);
-    decodeStateInto(state, encoded);
-    // Keep the rosette sliders consistent with the session's clamps.
-    state.rosetteH = Math.min(2, Math.max(0.2, state.rosetteH));
-    state.rosettePhiDeg = Math.min(45, Math.max(-45, state.rosettePhiDeg));
+    // Rust decodes the permalink (web-compat mode), applies the rosette
+    // clamps and the config-index clamp; an undecodable hash throws and is
+    // treated as no hash, as before.
     try {
-      const obj = JSON.parse(urlSafeAtob(encoded));
-      hashHadStarColors = obj && (
-        "sf" in obj || "bw" in obj || "srf" in obj || "srs" in obj
-      );
-    } catch (_) { /* malformed hash; treat as no colours */ }
+      const resolved = JSON.parse(TilingSession.resolveState(location.hash.slice(1)));
+      Object.assign(state, resolved.state);
+      hashHadStarColors = resolved.hadStarColors;
+    } catch (_) { /* malformed hash; defaults, no colour overrides */ }
   }
 
   // On phones / coarse-pointer devices, default to a zoomed-out view so
@@ -267,10 +234,6 @@ async function main() {
     opt.value = String(i);
     opt.textContent = configs[i];
     select.appendChild(opt);
-  }
-  // Clamp in case a stale URL hash carries an out-of-range index.
-  if (state.configIdx < 0 || state.configIdx >= configs.length) {
-    state.configIdx = 0;
   }
   select.value = String(state.configIdx);
 
@@ -451,17 +414,6 @@ async function main() {
   const formatAngle = (deg) =>
     Number.isInteger(deg) ? `${deg.toFixed(0)}°` : `${deg.toFixed(1)}°`;
 
-  // Push the four rosette controls to the session. Used at init and in
-  // `switchConfig`; neither calls the toggle handler, so a permalink with
-  // `ro=1` keeps its stored angle (the jump to Lee's ideal happens only in
-  // the `#show-rosettes` change handler).
-  const pushRosette = () => {
-    session.setRosetteS(state.rosetteS);
-    session.setRosetteH(state.rosetteH);
-    session.setRosettePhi((state.rosettePhiDeg * Math.PI) / 180);
-    session.setRosette(state.showRosettes);
-  };
-
   const POLYGON_NAMES = { 3: "triangle", 4: "square", 5: "pentagon", 6: "hexagon", 8: "octagon", 12: "dodecagon" };
   const polygonName = (n, plural) => {
     const base = POLYGON_NAMES[n] || `${n}-gon`;
@@ -471,7 +423,9 @@ async function main() {
   // Rebuild the Lee-ideal buttons (one per eligible n at the current s) and
   // the fallback readout. Called after every star rebuild trigger: angle,
   // config, any rosette control, and once at init.
-  const refreshRosetteUi = () => {
+  // `prefetchedInfo`: the `rosetteInfo()` JSON that `session.applyState` already
+  // returned (Rust makes that call itself), so init and `switchConfig` do not call it twice.
+  const refreshRosetteUi = (prefetchedInfo = null) => {
     // The section is collapsed while Rosettes are off; the toggle handler
     // refreshes when it turns them on, so skip the per-drag DOM work here.
     if (!state.showRosettes) {
@@ -491,7 +445,7 @@ async function main() {
     }
     let info;
     try {
-      info = JSON.parse(session.rosetteInfo());
+      info = JSON.parse(prefetchedInfo ?? session.rosetteInfo());
     } catch (_) {
       rosetteInfo.textContent = "";
       return;
@@ -575,20 +529,12 @@ async function main() {
 
   // Initial state push.
   applyStateToDom();
-  session.setStarAngle((state.angleDeg * Math.PI) / 180);
-  session.setTileBandWidth(state.tileBandWidth);
-  session.setStarBandWidth(state.starBandWidth);
-  session.setShowStars(state.showStars);
-  session.setShowTiles(state.showTiles);
-  session.setShowTileWeave(state.tileWeave);
-  session.setShowStarWeave(state.starWeave);
-  pushRosette();
-  pushColors();
+  const initialRosetteInfo = session.applyState(JSON.stringify(state));
   rebuildTilePalette();
   rebuildHarmonics();
   updateZoomReadout();
   applyBodyBackground();
-  refreshRosetteUi();
+  refreshRosetteUi(initialRosetteInfo);
   draw();
 
   // --- Controls ----------------------------------------------------------
@@ -600,19 +546,11 @@ async function main() {
     state.zoom = RESET_ZOOM;
     select.value = String(idx);
     session.setConfig(idx);
-    session.setStarAngle((state.angleDeg * Math.PI) / 180);
-    session.setTileBandWidth(state.tileBandWidth);
-    session.setStarBandWidth(state.starBandWidth);
-    session.setShowStars(state.showStars);
-    session.setShowTiles(state.showTiles);
-    session.setShowTileWeave(state.tileWeave);
-    session.setShowStarWeave(state.starWeave);
-    pushRosette();
-    pushColors();
+    const rosetteInfoJson = session.applyState(JSON.stringify(state));
     rebuildTilePalette();
     rebuildHarmonics();
     updateZoomReadout();
-    refreshRosetteUi();
+    refreshRosetteUi(rosetteInfoJson);
     draw();
     scheduleHashUpdate();
   };

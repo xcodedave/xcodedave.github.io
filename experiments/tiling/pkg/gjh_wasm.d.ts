@@ -1,9 +1,22 @@
 /* tslint:disable */
 /* eslint-disable */
 
+/**
+ * The interactive tiling session exposed to JS.
+ */
 export class TilingSession {
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Resolve a permalink payload and apply it in one call.
+     */
+    applyPermalink(hash: string): string | undefined;
+    /**
+     * Push a `state` JSON into the session with the exact setter sequence
+     * the web app always used. Returns the `rosetteInfo` JSON when rosettes
+     * are on.
+     */
+    applyState(json: string): string | undefined;
     /**
      * Short git commit hash of the rust-gomjauhogg revision this WASM was
      * built from (`+dirty` suffix when built off an uncommitted tree).
@@ -15,6 +28,11 @@ export class TilingSession {
      * The currently-selected config string (for display).
      */
     currentConfig(): string;
+    /**
+     * The web app's defaults table as JSON (the `state` object of `app.js`).
+     * Rust owns it: `gjh_engine::web_state::default_web_state`.
+     */
+    static defaultState(): string;
     /**
      * Export the current view as an AutoCAD DXF (AC1015 / R2000) document.
      * Uses the same draw pipeline as `render`, so the geometry matches the
@@ -61,6 +79,12 @@ export class TilingSession {
      * once per cell polygon definition (small N).
      */
     render(ctx: CanvasRenderingContext2D): void;
+    /**
+     * Decode a permalink payload (URL hash without `#`) in web-compat mode.
+     * Returns `{"state": ..., "hadStarColors": bool}` as JSON; throws on an
+     * undecodable payload.
+     */
+    static resolveState(hash: string): string;
     /**
      * Lee's ideal code angles for the rosette-eligible tiles of the current
      * tiling at the current s, as a flat `[n, degrees, n, degrees, …]`
@@ -194,7 +218,6 @@ export class TilingSession {
      */
     tileShapeEdgeCounts(): Uint32Array;
     /**
-     * Render the current state to an SVG document and return it as a string.
      * Diagnostic counters for the most recent weave build, as a JSON string.
      * Shape: `{"tile_motif": {...} | null, "star_motif": {...} | null,
      * "rosette_weave_fallbacks": N}`, where N counts rosette tiles that fell
@@ -211,8 +234,11 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_tilingsession_free: (a: number, b: number) => void;
+    readonly tilingsession_applyPermalink: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly tilingsession_applyState: (a: number, b: number, c: number) => [number, number, number, number];
     readonly tilingsession_buildHash: () => [number, number];
     readonly tilingsession_currentConfig: (a: number) => [number, number];
+    readonly tilingsession_defaultState: () => [number, number];
     readonly tilingsession_exportDxf: (a: number) => [number, number];
     readonly tilingsession_exportSvg: (a: number) => [number, number];
     readonly tilingsession_generatePalette: (a: number) => [number, number];
@@ -220,6 +246,7 @@ export interface InitOutput {
     readonly tilingsession_new: (a: number) => number;
     readonly tilingsession_randomPalette: () => [number, number];
     readonly tilingsession_render: (a: number, b: any) => void;
+    readonly tilingsession_resolveState: (a: number, b: number) => [number, number, number, number];
     readonly tilingsession_rosetteIdealAngles: (a: number) => [number, number];
     readonly tilingsession_rosetteInfo: (a: number) => [number, number];
     readonly tilingsession_setBackground: (a: number, b: number, c: number, d: number) => void;
@@ -249,6 +276,9 @@ export interface InitOutput {
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_malloc: (a: number, b: number) => number;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __externref_drop_slice: (a: number, b: number) => void;
     readonly __wbindgen_start: () => void;
