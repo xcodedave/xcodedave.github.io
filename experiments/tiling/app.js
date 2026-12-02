@@ -9,6 +9,7 @@ import init, { TilingSession } from "./pkg/gjh_wasm.js";
 import { hexToRgb, minedPaletteFromQuad } from "./lib/color.js";
 import { encodeState } from "./lib/url-state.js";
 import { download, triggerDownload } from "./lib/download.js";
+import { ZipWriter, ZipLimitError, crc32 } from "./lib/zip.js";
 
 // Backing-store pixel ratio, capped at 2: a 3x phone screen would otherwise
 // raster 2.25x the pixels of 2x for no visible gain. PNG and video export
@@ -1106,12 +1107,12 @@ async function main() {
 
   // --- Video export ------------------------------------------------------
   //
-  // Renders an angle sweep into a video file via `canvas.captureStream(0)`
-  // + `MediaRecorder`. We feed frames manually with `track.requestFrame()`
-  // so the recorder captures exactly what we render — no risk of the
-  // browser sampling at the wrong moment. Uses the current canvas
-  // size, viewport, and styling settings; only `star_angle` changes
-  // during the sweep. Original angle is restored on completion.
+  // Renders an angle sweep, either into a video file via
+  // `canvas.captureStream(fps)` + `MediaRecorder`, or (Output = PNG
+  // sequence) into a zip of lossless PNG frames, one per frame, for when the
+  // browser's video encoder blurs the detail. Uses the current canvas size,
+  // viewport, and styling settings; only `star_angle` changes during the
+  // sweep. Original angle is restored on completion.
 
   const videoStartAngle = document.getElementById("video-start-angle");
   const videoEndAngle = document.getElementById("video-end-angle");
@@ -1123,6 +1124,8 @@ async function main() {
   const videoFps = document.getElementById("video-fps");
   const videoFpsReadout = document.getElementById("video-fps-readout");
   const videoFormat = document.getElementById("video-format");
+  const videoFormatRow = document.getElementById("video-format-row");
+  const videoOutput = document.getElementById("video-output");
   const videoBtn = document.getElementById("export-video");
   const videoStatus = document.getElementById("video-status");
   const videoExportSection = document.getElementById("video-export-section");
@@ -1413,8 +1416,6 @@ async function main() {
     opt.textContent = "(no supported codecs)";
     opt.disabled = true;
     videoFormat.appendChild(opt);
-    videoBtn.disabled = true;
-    videoStatus.textContent = "This browser can't record video.";
   } else {
     for (const f of supportedFormats) {
       const opt = document.createElement("option");
@@ -1424,6 +1425,29 @@ async function main() {
       videoFormat.appendChild(opt);
     }
   }
+
+  let videoRecording = false;
+  // Output selector: Video (default) or PNG sequence. The codec row only
+  // applies to video. PNG export needs no MediaRecorder, so it stays
+  // available in browsers that can't record video.
+  const pngOutput = () => videoOutput.value === "png-zip";
+  // `resetStatus` is set when the selection changes (and at start-up); after
+  // an export the "Saved ..." message stays.
+  const updateVideoOutputUi = (resetStatus = false) => {
+    const png = pngOutput();
+    const cannotRecord = !png && supportedFormats.length === 0;
+    videoFormatRow.hidden = png;
+    videoBtn.textContent = png ? "Export PNGs" : "Record";
+    if (videoRecording) return;
+    videoBtn.disabled = cannotRecord;
+    if (resetStatus) {
+      videoStatus.textContent = cannotRecord
+        ? "This browser can't record video. Choose PNG sequence instead."
+        : "";
+    }
+  };
+  videoOutput.addEventListener("change", () => updateVideoOutputUi(true));
+  updateVideoOutputUi(true);
 
   const updateVideoStartReadout = () => {
     const v = parseFloat(videoStartAngle.value);
@@ -1467,11 +1491,13 @@ async function main() {
   videoDuration.addEventListener("input", updateVideoDurationReadout);
   videoFps.addEventListener("input", updateVideoFpsReadout);
 
-  let videoRecording = false;
   videoBtn.addEventListener("click", async () => {
-    if (videoRecording || supportedFormats.length === 0) return;
+    if (videoRecording) return;
+    const png = pngOutput();
+    if (!png && supportedFormats.length === 0) return;
     videoRecording = true;
     videoBtn.disabled = true;
+    videoOutput.disabled = true;
 
     const startDeg = parseFloat(videoStartAngle.value);
     const endDeg = parseFloat(videoEndAngle.value);
@@ -1487,9 +1513,28 @@ async function main() {
     const frameIntervalMs = 1000 / fps;
     const savedAngleRad = (state.angleDeg * Math.PI) / 180;
 
-    const fmtOpt = videoFormat.selectedOptions[0];
-    const mime = fmtOpt.value;
-    const ext = fmtOpt.dataset.ext;
+    const baseName = `tiling-${configs[state.configIdx].replace(/\//g, "_")}`;
+    const finish = () => {
+      videoRecording = false;
+      videoOutput.disabled = false;
+      updateVideoOutputUi();
+    };
+
+    // Star angle (degrees) of frame `i` of the sweep.
+    const sweepAngleDeg = (i) => {
+      const t = i / (totalFrames - 1);
+      if (segments === 1) return startDeg + (endDeg - startDeg) * t;
+      // Split [0,1] into `segments` equal pieces. Even-indexed pieces
+      // play forward (start → end), odd-indexed pieces play in reverse
+      // (end → start). For n ≥ 1 the final segment is a reverse, so
+      // the file ends back at the start angle and loops cleanly.
+      const scaled = t * segments;
+      let seg = Math.floor(scaled);
+      if (seg >= segments) seg = segments - 1;
+      const local = scaled - seg;
+      const u = (seg % 2 === 0) ? local : (1 - local);
+      return startDeg + (endDeg - startDeg) * u;
+    };
 
     // Crop region in canvas-buffer pixels. The rect is stored in world
     // coords; map it through the current view transform → screen (CSS)
@@ -1522,6 +1567,79 @@ async function main() {
     videoCanvas.height = srcH;
     const videoCtx = videoCanvas.getContext("2d");
 
+    // Renders frame `i` and copies the crop region into `videoCanvas`.
+    // The source canvas changes every frame (new star angle), so the blit
+    // runs every frame.
+    const renderFrame = (i) => {
+      session.setStarAngle((sweepAngleDeg(i) * Math.PI) / 180);
+      pushViewport();
+      session.render(ctx);
+      videoCtx.drawImage(canvas, srcX, srcY, srcW, srcH, 0, 0, srcW, srcH);
+    };
+
+    if (png) {
+      // PNG sequence: every frame is encoded losslessly with
+      // `toBlob("image/png")` and stored in a zip (no recompression; PNG is
+      // already deflated). No wall-clock pacing: frames are numbered, and
+      // `sequence.json` records the fps for reassembly. Frame payloads stay
+      // Blobs; only their bytes' CRC-32 is computed in JS.
+      const zip = new ZipWriter();
+      const pad = Math.max(4, String(totalFrames).length);
+      const angles = [];
+      let failure = null;
+      try {
+        for (let i = 0; i < totalFrames; i++) {
+          renderFrame(i);
+          angles.push(sweepAngleDeg(i));
+          const blob = await new Promise((r) => videoCanvas.toBlob(r, "image/png"));
+          if (!blob) throw new Error("the browser could not encode a PNG frame");
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          const frameName = `frame_${String(i + 1).padStart(pad, "0")}.png`;
+          zip.addEntry(`${baseName}/${frameName}`, blob, crc32(bytes), bytes.length);
+          videoStatus.textContent = `Rendering PNG ${i + 1} / ${totalFrames}`;
+        }
+        const meta = {
+          config: configs[state.configIdx],
+          configIdx: state.configIdx,
+          frames: totalFrames,
+          fps,
+          width: srcW,
+          height: srcH,
+          startDeg,
+          endDeg,
+          reverses: reverseCount,
+          frameNames: `frame_%0${pad}d.png`,
+          angleDeg: angles,
+          ffmpeg: `ffmpeg -framerate ${fps} -i frame_%0${pad}d.png -c:v libx264 -crf 12 -pix_fmt yuv420p out.mp4`,
+        };
+        zip.add(`${baseName}/sequence.json`, new TextEncoder().encode(JSON.stringify(meta, null, 2) + "\n"));
+      } catch (err) {
+        failure = err;
+      } finally {
+        session.setStarAngle(savedAngleRad);
+        draw();
+      }
+      if (failure) {
+        videoStatus.textContent = failure instanceof ZipLimitError
+          ? `Too large for a zip (${failure.message}). Shorten the duration, lower the FPS or shrink the region.`
+          : `PNG export failed: ${failure.message}`;
+      } else {
+        const blob = new Blob(zip.finish(), { type: "application/zip" });
+        const url = URL.createObjectURL(blob);
+        const name = `${baseName}-png.zip`;
+        triggerDownload(url, name);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        videoStatus.textContent =
+          `Saved ${name} (${totalFrames} frames, ${(blob.size / 1024 / 1024).toFixed(1)} MB)`;
+      }
+      finish();
+      return;
+    }
+
+    const fmtOpt = videoFormat.selectedOptions[0];
+    const mime = fmtOpt.value;
+    const ext = fmtOpt.dataset.ext;
+
     // Auto-sample capture at the requested FPS. We *originally* used
     // `captureStream(0)` + manual `track.requestFrame()` so the recorded
     // video would be frame-locked to our render loop, but `requestFrame`
@@ -1541,8 +1659,7 @@ async function main() {
       });
     } catch (err) {
       videoStatus.textContent = `Recorder failed: ${err.message}`;
-      videoRecording = false;
-      videoBtn.disabled = false;
+      finish();
       return;
     }
 
@@ -1561,30 +1678,8 @@ async function main() {
       // (background tabs) or run faster than the target FPS.
       const t0 = performance.now();
       for (let i = 0; i < totalFrames; i++) {
-        let t = i / (totalFrames - 1);
-        let frameDeg;
-        if (segments === 1) {
-          frameDeg = startDeg + (endDeg - startDeg) * t;
-        } else {
-          // Split [0,1] into `segments` equal pieces. Even-indexed pieces
-          // play forward (start → end), odd-indexed pieces play in reverse
-          // (end → start). For n ≥ 1 the final segment is a reverse, so
-          // the file ends back at the start angle and loops cleanly.
-          const scaled = t * segments;
-          let seg = Math.floor(scaled);
-          if (seg >= segments) seg = segments - 1;
-          const local = scaled - seg;
-          const u = (seg % 2 === 0) ? local : (1 - local);
-          frameDeg = startDeg + (endDeg - startDeg) * u;
-        }
-        session.setStarAngle((frameDeg * Math.PI) / 180);
-        pushViewport();
-        session.render(ctx);
-        // Copy the cropped region from the main canvas into the video
-        // canvas, then ask the captureStream track to sample one frame.
-        // We blit every frame because the source canvas changes every
-        // frame (new star angle).
-        videoCtx.drawImage(canvas, srcX, srcY, srcW, srcH, 0, 0, srcW, srcH);
+        // The captureStream track samples `videoCanvas` at `fps` Hz.
+        renderFrame(i);
         videoStatus.textContent = `Recording ${i + 1} / ${totalFrames}`;
 
         // Wait until the next frame's scheduled wall-clock slot. This
@@ -1613,7 +1708,7 @@ async function main() {
     } else {
       const blob = new Blob(chunks, { type: mime });
       const url = URL.createObjectURL(blob);
-      const name = `tiling-${configs[state.configIdx].replace(/\//g, "_")}.${ext}`;
+      const name = `${baseName}.${ext}`;
       triggerDownload(url, name);
       // 5s grace before revoking — gives the download dialog time to
       // resolve the blob URL before it's pulled out from under it.
@@ -1621,8 +1716,7 @@ async function main() {
       videoStatus.textContent = `Saved ${name} (${(blob.size / 1024 / 1024).toFixed(1)} MB)`;
     }
 
-    videoRecording = false;
-    videoBtn.disabled = false;
+    finish();
   });
 
   // --- ?bench=1 timing harness -------------------------------------------

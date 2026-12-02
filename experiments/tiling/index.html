@@ -250,6 +250,14 @@
         </div>
 
         <div class="row">
+          <label for="video-output">Output</label>
+          <select id="video-output">
+            <option value="video" selected>Video</option>
+            <option value="png-zip">PNG sequence (.zip)</option>
+          </select>
+        </div>
+
+        <div class="row" id="video-format-row">
           <label for="video-format">Format</label>
           <select id="video-format"></select>
         </div>
@@ -264,6 +272,6 @@
       <p class="hint">Drag to pan · scroll to zoom</p>
     </aside>
 
-    <script type="module" src="./app.js?v=40"></script>
+    <script type="module" src="./app.js?v=41"></script>
   </body>
 </html>

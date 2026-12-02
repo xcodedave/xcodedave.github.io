@@ -234,6 +234,11 @@ fieldset.group > details.palette:last-child {
   display: none;
 }
 
+/* Same reason: the codec row of the video export is hidden for PNG output. */
+#video-format-row[hidden] {
+  display: none;
+}
+
 #rosette-ideal-buttons {
   flex-wrap: wrap;
 }
