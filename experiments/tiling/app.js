@@ -602,6 +602,9 @@ async function main() {
     angle.value = String(deg);
     angle.dispatchEvent(new Event("input"));
 
+    // 4b) Randomise the rosette. See `randomizeRosette`.
+    randomizeRosette();
+
     // 5) Randomise the star colour palette (reuses the dice-button logic
     //    including the optional shuffle + edge-darken rolls).
     applyRandomPalette();
@@ -735,6 +738,83 @@ async function main() {
     if (!btn) return;
     setAngleDeg(parseFloat(btn.dataset.angle), { snap: true });
   });
+
+  // Standard normal sample (Box-Muller).
+  const gaussian = () => {
+    const u = 1 - Math.random(); // (0, 1], keeps log finite
+    const v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+
+  // Gaussian around `mean` with spread `sigma`, truncated to the slider's
+  // [min, max] by resampling and rounded to its step.
+  const gaussianInSlider = (slider, mean, sigma) => {
+    const min = parseFloat(slider.min);
+    const max = parseFloat(slider.max);
+    const step = parseFloat(slider.step);
+    let x;
+    for (let i = 0; i < 64; i++) {
+      x = mean + sigma * gaussian();
+      if (x >= min && x <= max) break;
+    }
+    x = Math.min(max, Math.max(min, x));
+    const decimals = (slider.step.split(".")[1] || "").length;
+    return parseFloat((Math.round(x / step) * step).toFixed(decimals));
+  };
+
+  // Dice-button rosette roll. Rosettes are on in ~40% of rolls. When on:
+  // s = 2 with probability 2/3, s = 3 with 1/3. Then, if this tiling has any
+  // Lee ideal at that s, half the time the star angle jumps to a random
+  // ideal with h and φ reset to Lee's defaults (1, 0°). Otherwise the angle
+  // from the main roll stays and h and φ are drawn from Gaussians centred on
+  // those defaults, truncated to the slider ranges.
+  // State is set directly, not via the checkbox's change event, because
+  // that handler jumps the angle to the largest ideal.
+  const ROSETTE_ON_P = 0.4;
+  const ROSETTE_S2_P = 2 / 3;
+  const ROSETTE_IDEAL_P = 0.5;
+  const ROSETTE_H_SIGMA = 0.25;
+  const ROSETTE_PHI_SIGMA_DEG = 12;
+  const randomizeRosette = () => {
+    state.showRosettes = Math.random() < ROSETTE_ON_P;
+    showRosettesCb.checked = state.showRosettes;
+    session.setRosette(state.showRosettes);
+    if (state.showRosettes) {
+      state.rosetteS = Math.random() < ROSETTE_S2_P ? 2 : 3;
+      rosetteS2.checked = state.rosetteS === 2;
+      rosetteS3.checked = state.rosetteS === 3;
+      session.setRosetteS(state.rosetteS);
+
+      const flat = Array.from(session.rosetteIdealAngles());
+      const idealCount = Math.floor(flat.length / 2);
+      const useIdeal = idealCount > 0 && Math.random() < ROSETTE_IDEAL_P;
+      if (useIdeal) {
+        state.rosetteH = 1;
+        state.rosettePhiDeg = 0;
+      } else {
+        state.rosetteH = gaussianInSlider(rosetteH, 1, ROSETTE_H_SIGMA);
+        state.rosettePhiDeg = gaussianInSlider(rosettePhi, 0, ROSETTE_PHI_SIGMA_DEG);
+      }
+      rosetteH.value = String(state.rosetteH);
+      rosetteHReadout.textContent = state.rosetteH.toFixed(2);
+      session.setRosetteH(state.rosetteH);
+      rosettePhi.value = String(state.rosettePhiDeg);
+      rosettePhiReadout.textContent = formatAngle(state.rosettePhiDeg);
+      session.setRosettePhi((state.rosettePhiDeg * Math.PI) / 180);
+
+      if (useIdeal) {
+        // `setAngleDeg` refreshes the rosette UI, draws and updates the hash.
+        applyGroupVisibility();
+        const k = Math.floor(Math.random() * idealCount);
+        setAngleDeg(flat[2 * k + 1], { snap: true });
+        return;
+      }
+    }
+    applyGroupVisibility();
+    refreshRosetteUi();
+    draw();
+    scheduleHashUpdate();
+  };
 
   const updateTileBandReadout = () => {
     tileBandReadout.textContent = `${state.tileBandWidth.toFixed(1)} px`;
