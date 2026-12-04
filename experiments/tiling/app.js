@@ -588,14 +588,6 @@ async function main() {
     starBand.value = String(w);
     starBand.dispatchEvent(new Event("input"));
 
-    // 3b) The same two rolls for the tile layer: tile ribbon (weave) shown
-    //     half the time, width uniform over [0, 40] at the 0.5 step.
-    tileWeaveCb.checked = Math.random() < 0.5;
-    tileWeaveCb.dispatchEvent(new Event("change"));
-    const tw = Math.round(Math.random() * 80) / 2;
-    tileBand.value = String(tw);
-    tileBand.dispatchEvent(new Event("input"));
-
     // 4) Randomise the star contact angle. 50% of the time snap straight to
     //    a harmonic from the current tiling (the visually-pleasing
     //    integer-fraction angles); otherwise pick a uniform [0, 90] value
