@@ -3,6 +3,77 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <script>
+    // ─── On-screen debug console (?debug) ─────────────────────────────────
+    // Mobile browsers hide the JS console, so with `?debug` in the URL we
+    // mirror console output, uncaught errors, WebGPU validation errors and
+    // device loss into a panel over the page. Must run before anything
+    // else so it sees the earliest logs and wraps `requestDevice` before
+    // the wasm calls it.
+    (function() {
+      if (!/[?&]debug\b/.test(location.search)) return;
+      var lines = [];
+      var panel = null;
+      function fmt(a) {
+        if (a instanceof Error) return a.name + ': ' + a.message + (a.stack ? '\n' + a.stack : '');
+        if (typeof a === 'object' && a !== null) {
+          try { return JSON.stringify(a); } catch (e) { return String(a); }
+        }
+        return String(a);
+      }
+      function push(level, args) {
+        lines.push('[' + level + '] ' + Array.prototype.map.call(args, fmt).join(' '));
+        if (lines.length > 300) lines.shift();
+        if (!panel && document.body) {
+          panel = document.createElement('pre');
+          panel.style.cssText = 'position:fixed;left:0;right:0;top:0;max-height:60vh;overflow:auto;'
+            + 'z-index:2147483647;margin:0;padding:calc(env(safe-area-inset-top) + 4px) 6px 6px;'
+            + 'background:rgba(0,0,0,.82);color:#9f9;font:11px/1.35 ui-monospace,Menlo,monospace;'
+            + 'white-space:pre-wrap;word-break:break-word;pointer-events:auto;user-select:text;'
+            + '-webkit-user-select:text;touch-action:pan-y';
+          document.body.appendChild(panel);
+        }
+        if (panel) { panel.textContent = lines.join('\n'); panel.scrollTop = panel.scrollHeight; }
+      }
+      document.addEventListener('DOMContentLoaded', function() { push('debug', [navigator.userAgent]); });
+      ['log', 'info', 'warn', 'error', 'debug'].forEach(function(level) {
+        var orig = console[level].bind(console);
+        console[level] = function() { push(level, arguments); orig.apply(null, arguments); };
+      });
+      window.addEventListener('error', function(e) {
+        push('uncaught', [e.message + ' @ ' + e.filename + ':' + e.lineno + ':' + e.colno, e.error || '']);
+      });
+      window.addEventListener('unhandledrejection', function(e) { push('rejection', [e.reason]); });
+
+      if (navigator.gpu && window.GPUAdapter) {
+        var origReqAdapter = GPU.prototype.requestAdapter;
+        GPU.prototype.requestAdapter = function(opts) {
+          return origReqAdapter.call(this, opts).then(function(adapter) {
+            var info = adapter && adapter.info;
+            push('gpu', ['requestAdapter(' + fmt(opts || {}) + ') →',
+              adapter ? (info ? info.vendor + ' / ' + info.architecture + ' / ' + info.description : 'adapter') : 'null']);
+            return adapter;
+          });
+        };
+        var origReqDevice = GPUAdapter.prototype.requestDevice;
+        GPUAdapter.prototype.requestDevice = function(desc) {
+          push('gpu', ['requestDevice', desc || {}]);
+          return origReqDevice.call(this, desc).then(function(device) {
+            push('gpu', ['device ok; maxBindGroups=' + device.limits.maxBindGroups
+              + ' maxTextureDimension2D=' + device.limits.maxTextureDimension2D
+              + ' maxBufferSize=' + device.limits.maxBufferSize]);
+            device.addEventListener('uncapturederror', function(ev) {
+              push('gpu-error', [ev.error && ev.error.constructor.name, ev.error && ev.error.message]);
+            });
+            device.lost.then(function(info) { push('gpu-lost', [info.reason, info.message]); });
+            return device;
+          }, function(err) { push('gpu', ['requestDevice failed', err]); throw err; });
+        };
+      } else {
+        push('gpu', ['navigator.gpu not available']);
+      }
+    })();
+  </script>
   <title>yokoi</title>
   <style>
     /* ─── Theme tokens ──────────────────────────────────────────────────
