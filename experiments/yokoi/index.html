@@ -516,6 +516,14 @@
     if (!('gpu' in navigator)) {
       document.body.classList.add('no-webgpu');
     }
+    // Called from wasm (bridge.rs) when renderer start-up fails, so the
+    // reason is visible on devices without a reachable console.
+    window.gbShowFatal = function(message) {
+      var loader = document.getElementById('loader');
+      if (loader) loader.style.display = 'none';
+      document.body.classList.add('no-webgpu');
+      document.getElementById('fallback').textContent = String(message);
+    };
   </script>
 
   <script>
@@ -831,7 +839,7 @@
     // instead of serving the cached 69 MB blob. Sourced from the
     // package version in pkg/package.json when present; falls back to a
     // build-time placeholder if not.
-    const WASM_CACHE_V = 'v0.1.4';
+    const WASM_CACHE_V = 'v0.1.5';
 
     async function fetchWasm() {
       const url = new URL('./pkg/rust_gameboy_bg.wasm', import.meta.url);
