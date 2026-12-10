@@ -21,9 +21,22 @@
         }
         return String(a);
       }
+      // `?debug=post` also POSTs each line to /__log (for a local dev server).
+      var sink = /[?&]debug=post\b/.test(location.search);
+      var last = null, repeat = 0;
       function push(level, args) {
-        lines.push('[' + level + '] ' + Array.prototype.map.call(args, fmt).join(' '));
-        if (lines.length > 300) lines.shift();
+        var line = '[' + level + '] ' + Array.prototype.map.call(args, fmt).join(' ');
+        if (sink) { try { fetch('/__log', { method: 'POST', body: line, keepalive: true }); } catch (e) {} }
+        // Collapse repeats so a per-frame error doesn't push the first
+        // (usually most informative) messages out of the buffer.
+        if (line === last) {
+          repeat++;
+          lines[lines.length - 1] = line + '  (×' + (repeat + 1) + ')';
+        } else {
+          last = line; repeat = 0;
+          lines.push(line);
+          if (lines.length > 300) lines.shift();
+        }
         if (!panel && document.body) {
           panel = document.createElement('pre');
           panel.style.cssText = 'position:fixed;left:0;right:0;top:0;max-height:60vh;overflow:auto;'
@@ -69,6 +82,34 @@
             return device;
           }, function(err) { push('gpu', ['requestDevice failed', err]); throw err; });
         };
+        // Shader compiler diagnostics, and which pipeline failed (with the
+        // browser's reason) instead of just the later "invalid pipeline".
+        var D = GPUDevice.prototype;
+        var origShader = D.createShaderModule;
+        D.createShaderModule = function(desc) {
+          var mod = origShader.call(this, desc);
+          var label = (desc && desc.label) || '(unlabelled shader)';
+          if (mod.getCompilationInfo) {
+            mod.getCompilationInfo().then(function(info) {
+              info.messages.forEach(function(m) {
+                push('wgsl-' + m.type, [label + ':' + m.lineNum + ':' + m.linePos, m.message]);
+              });
+            });
+          }
+          return mod;
+        };
+        ['createRenderPipeline', 'createComputePipeline', 'createBindGroupLayout',
+         'createPipelineLayout', 'createBindGroup', 'createTexture', 'createSampler'].forEach(function(name) {
+          var orig = D[name];
+          D[name] = function(desc) {
+            this.pushErrorScope('validation');
+            var res = orig.call(this, desc);
+            this.popErrorScope().then(function(err) {
+              if (err) push('gpu-error', [name + ' "' + ((desc && desc.label) || '') + '": ' + err.message]);
+            });
+            return res;
+          };
+        });
       } else {
         push('gpu', ['navigator.gpu not available']);
       }
