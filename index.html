@@ -3,233 +3,57 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Experiments</title>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #282a36;
-      color: #ccccdd;
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 48px 32px 64px;
-    }
-
-    .wrap {
-      width: 75%;
-      max-width: 675px;
-    }
-
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-    }
-
-    .card {
-      position: relative;
-      display: block;
-      aspect-ratio: 1;
-      overflow: visible;
-      text-decoration: none;
-      border-radius: 8px;
-      z-index: 0;
-      transition: z-index 0s 0.15s;
-    }
-
-    .card:hover {
-      z-index: 10;
-      transition: z-index 0s 0s;
-    }
-
-    .card-inner {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      border-radius: 8px;
-      overflow: hidden;
-      transform: scale(1);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-      transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-                  box-shadow 0.3s ease;
-      will-change: transform;
-    }
-
-    .card:hover .card-inner {
-      transform: scale(1.06);
-      box-shadow: 0 16px 56px rgba(0, 0, 0, 0.6);
-    }
-
-    .card img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      background: #1a1a24;
-    }
-
-    .overlay {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        to bottom,
-        transparent 20%,
-        rgba(0, 0, 0, 0.55) 60%,
-        rgba(0, 0, 0, 0.95) 100%
-      );
-      opacity: 0;
-      transition: opacity 0.3s ease;
-    }
-
-    .card:hover .overlay {
-      opacity: 1;
-    }
-
-    .card.dark-overlay .overlay {
-      background: linear-gradient(
-        to bottom,
-        transparent 10%,
-        rgba(0, 0, 0, 0.6) 50%,
-        rgba(0, 0, 0, 0.97) 100%
-      );
-    }
-
-    .info {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      padding: 16px;
-      transform: translateY(6px);
-      opacity: 0;
-      transition: opacity 0.3s ease, transform 0.3s ease;
-    }
-
-    .card:hover .info {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .title {
-      display: block;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #e8e8f0;
-      margin-bottom: 4px;
-      letter-spacing: 0.01em;
-    }
-
-    .archive-link {
-      position: fixed;
-      right: 12px;
-      bottom: 10px;
-      font-size: 0.65rem;
-      color: #5c5e72;
-      text-decoration: none;
-      letter-spacing: 0.04em;
-      transition: color 0.2s ease;
-    }
-
-    .archive-link:hover {
-      color: #9999b8;
-    }
-
-    .desc {
-      font-size: 0.72rem;
-      line-height: 1.5;
-      color: #9999b8;
-      margin: 0;
-    }
-  </style>
+  <title>xcodedave — experiments</title>
+  <meta name="description" content="Experiments in real-time rendering, sound and play by David Llewellyn.">
+  <link rel="stylesheet" href="/home/home.css?v=1">
+  <link rel="modulepreload" href="/home/home.js?v=1">
 </head>
 <body>
-  <div class="wrap">
-<div class="grid">
+  <div class="page">
+    <header class="masthead">
+      <a class="wordmark" href="/">xcodedave</a>
+      <nav aria-label="Main">
+        <ol>
+          <li><a href="#index">01.Experiments</a></li>
+          <li><a href="/about/">02.About</a></li>
+          <li><a href="https://github.com/xcodedave">03.GitHub</a></li>
+        </ol>
+      </nav>
+    </header>
 
-    <a class="card" href="/tiling/">
-      <div class="card-inner">
-        <img src="/tiling/preview.png" alt="Tiling">
-        <div class="overlay"></div>
-        <div class="info">
-          <span class="title">Tiling</span>
-          <p class="desc">Explore tilings and Islamic star geometry.</p>
+    <main>
+      <section class="hero">
+        <canvas class="hero-gl" aria-hidden="true"></canvas>
+        <a class="panel panel--glyph" href="/sevenbillion/" data-panel="0" data-slug="sevenbillion">
+          <span class="plate"><img src="/home/img/sevenbillion.png" alt="7,000,000,000, rendered as CP437 characters"></span>
+          <span class="caption"><span class="caption-n">fig.03</span> <span class="caption-t">7,000,000,000</span> ↗</span>
+        </a>
+        <a class="panel panel--halftone" href="/flight/" data-panel="1" data-slug="flight">
+          <span class="plate"><img src="/home/img/flight.png" alt="Flight, rendered as a halftone print"></span>
+          <span class="caption"><span class="caption-n">fig.05</span> <span class="caption-t">Flight</span> ↗</span>
+        </a>
+      </section>
+
+      <section class="lower">
+        <ol class="index" id="index">
+          <li><a href="/tiling/" data-slug="tiling" data-focus="0.5,0.5"><span class="n">01</span><span class="t">Tiling</span><span class="d">Explore tilings and Islamic star geometry.</span></a></li>
+          <li><a href="/forlorn/" data-slug="forlorn" data-focus="0.45,0.55"><span class="n">02</span><span class="t">Forlorn</span><span class="d">An ASCII 3D game rendered entirely in a terminal-style monospace grid. Walk through a desolate landscape with ambient desert sounds and rain.</span></a></li>
+          <li><a href="/sevenbillion/" data-slug="sevenbillion" data-focus="0.55,0.62"><span class="n">03</span><span class="t">7,000,000,000</span><span class="d">A match-3 puzzle game set in space, built in Rust/WASM with WebGPU. Features spatial audio and atmospheric visuals.</span></a></li>
+          <li><a href="/swift-voxel/" data-slug="swift-voxel" data-focus="0.5,0.5"><span class="n">04</span><span class="t">SwiftVoxel</span><span class="d">A WebGPU voxel editor running in the browser. Place and remove blocks to sculpt 3D structures in real time.</span></a></li>
+          <li><a href="/flight/" data-slug="flight" data-focus="0.5,0.45"><span class="n">05</span><span class="t">Flight</span><span class="d">An infinite low-poly 3D terrain with a flock of birds, inspired by <em>The Conference of the Birds</em> — a Persian poem by Sufi poet Farid ud-Din Attar.</span></a></li>
+          <li><a href="/avd-to-lottie/" data-slug="avd-to-lottie" data-focus="0.5,0.5"><span class="n">06</span><span class="t">AVD ↔ Lottie</span><span class="d">Convert Android Vector Drawable animation files to Lottie JSON format, entirely in the browser via WASM.</span></a></li>
+          <li><a href="/screech/" data-slug="screech" data-focus="0.5,0.5"><span class="n">07</span><span class="t">Screech Chat</span><span class="d">A WebRTC chat that uses your speakers and microphone as an audio modem — screeching to discover and connect to nearby peers without a server.</span></a></li>
+        </ol>
+        <div class="aside">
+          <p class="blurb" aria-live="polite">An infinite low-poly 3D terrain with a flock of birds, inspired by <em>The Conference of the Birds</em> — a Persian poem by Sufi poet Farid ud-Din Attar.</p>
+          <p class="tagline">[+] Small experiments in rendering, sound &amp; play.<br>100% human powered.</p>
         </div>
-      </div>
-    </a>
-
-    <a class="card" href="/forlorn/">
-      <div class="card-inner">
-        <img src="/forlorn/preview.png" alt="Forlorn">
-        <div class="overlay"></div>
-        <div class="info">
-          <span class="title">Forlorn</span>
-          <p class="desc">An ASCII 3D game rendered entirely in a terminal-style monospace grid. Walk through a desolate landscape with ambient desert sounds and rain.</p>
-        </div>
-      </div>
-    </a>
-
-    <a class="card" href="/sevenbillion/">
-      <div class="card-inner">
-        <img src="/sevenbillion/preview.png" alt="7,000,000,000">
-        <div class="overlay"></div>
-        <div class="info">
-          <span class="title">7,000,000,000</span>
-          <p class="desc">A match-3 puzzle game set in space, built in Rust/WASM with WebGPU. Features spatial audio and atmospheric visuals.</p>
-        </div>
-      </div>
-    </a>
-
-    <a class="card" href="/swift-voxel/">
-      <div class="card-inner">
-        <img src="/swift-voxel/preview.png" alt="SwiftVoxel">
-        <div class="overlay"></div>
-        <div class="info">
-          <span class="title">SwiftVoxel</span>
-          <p class="desc">A WebGPU voxel editor running in the browser. Place and remove blocks to sculpt 3D structures in real time.</p>
-        </div>
-      </div>
-    </a>
-
-    <a class="card dark-overlay" href="/flight/">
-      <div class="card-inner">
-        <img src="/flight/preview.png" alt="Flight">
-        <div class="overlay"></div>
-        <div class="info">
-          <span class="title">Flight</span>
-          <p class="desc">An infinite low-poly 3D terrain with a flock of birds, inspired by <em>The Conference of the Birds</em> — a Persian poem by Sufi poet Farid ud-Din Attar.</p>
-        </div>
-      </div>
-    </a>
-
-    <a class="card" href="/avd-to-lottie/">
-      <div class="card-inner">
-        <img src="/avd-to-lottie/preview.png" alt="AVD to Lottie">
-        <div class="overlay"></div>
-        <div class="info">
-          <span class="title">AVD ↔ Lottie</span>
-          <p class="desc">Convert Android Vector Drawable animation files to Lottie JSON format, entirely in the browser via WASM.</p>
-        </div>
-      </div>
-    </a>
-
-    <a class="card" href="/screech/">
-      <div class="card-inner">
-        <img src="/screech/preview.png" alt="Screech">
-        <div class="overlay"></div>
-        <div class="info">
-          <span class="title">Screech Chat</span>
-          <p class="desc">A WebRTC chat that uses your speakers and microphone as an audio modem — screeching to discover and connect to nearby peers without a server.</p>
-        </div>
-      </div>
-    </a>
-
+      </section>
+    </main>
   </div>
-  </div>
+
   <a class="archive-link" href="/archive/">archive</a>
+  <div class="grain" aria-hidden="true"></div>
+  <script type="module" src="/home/home.js?v=1"></script>
 </body>
 </html>
