@@ -5,7 +5,7 @@
 //   /?static     no GPU rendering
 //   /?debug      log renderer decisions to the console
 
-const V = 4; // cache-buster for the wasm/js imports; bump on deploy
+const V = 5; // cache-buster for the wasm/js imports; bump on deploy
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const log = (...a) => { if (debug) console.log('[home]', ...a); };
@@ -59,19 +59,20 @@ for (const r of rows) {
 }
 rows.forEach((r) => r.setAttribute('aria-current', String(r.dataset.slug === showing[1].slug)));
 
-// Carousel: each panel cross-fades to its next experiment every 5 s; the two
-// panels are staggered by 2.5 s and never show the same experiment. Paused
-// while the pointer is over the panels or the index.
+// Carousel: each panel cross-fades to its next experiment every 5 s (wrapping
+// round); the two panels are staggered by 2.5 s and never show the same
+// experiment. A panel holds still only while a mouse rests on it, so it can
+// be clicked; touches and the index list don't pause anything.
 const ROTATE_MS = 5000;
-let hovering = false;
-for (const el of [hero, document.querySelector('.index')]) {
-  el.addEventListener('pointerenter', () => { hovering = true; });
-  el.addEventListener('pointerleave', () => { hovering = false; });
-}
+const held = [false, false];
+panels.forEach((p, i) => {
+  p.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') held[i] = true; });
+  p.addEventListener('pointerleave', () => { held[i] = false; });
+});
 let turn = 0;
 setInterval(() => {
   const i = turn++ % 2;
-  if (hovering || document.hidden || reducedMotion.matches) return;
+  if (held[i] || document.hidden || reducedMotion.matches) return;
   const other = showing[1 - i];
   const cur = experiments.indexOf(showing[i]);
   for (let k = 1; k <= experiments.length; k++) {
