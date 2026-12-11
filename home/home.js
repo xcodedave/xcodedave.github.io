@@ -5,7 +5,8 @@
 //   /?static     no GPU rendering
 //   /?debug      log renderer decisions to the console
 
-const V = 11; // cache-buster for the wasm/js imports; bump on deploy
+const V = 20; // cache-buster for the wasm/js imports; bump on deploy
+const CLIPS_V = 1; // bump when the video clips change (their cache key)
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const log = (...a) => { if (debug) console.log('[home]', ...a); };
@@ -26,6 +27,7 @@ const experiments = rows.map((a, i) => ({
   descHTML: a.querySelector('.d').innerHTML,
   focus: (a.dataset.focus || '0.5,0.5').split(',').map(Number),
   img: `/home/img/${a.dataset.slug}.png`,
+  video: a.hasAttribute('data-video') ? `/home/video/${a.dataset.slug}.mp4?v=${CLIPS_V}` : null,
 }));
 const bySlug = Object.fromEntries(experiments.map((e) => [e.slug, e]));
 
@@ -39,7 +41,18 @@ let press = null;
 const solo = matchMedia('(max-width: 760px) and (orientation: portrait)');
 const featured = () => (solo.matches ? 0 : 1);
 
+// On portrait phones the one visible panel alternates between glyph mode and
+// halftone each time its carousel wraps round to the first experiment.
+let soloHalftone = false;
+function setSoloHalftone(on) {
+  soloHalftone = on;
+  press?.set_halftone(0, on);
+  const img = panels[0].querySelector('img');
+  img.alt = `${showing[0].title}, rendered as ${on ? 'a halftone print' : 'CP437 characters'}`;
+}
+
 function syncFeatured() {
+  if (!solo.matches && soloHalftone) setSoloHalftone(false);
   const exp = showing[featured()];
   blurb.innerHTML = exp.descHTML;
   rows.forEach((r) => r.setAttribute('aria-current', String(r.dataset.slug === exp.slug)));
@@ -47,6 +60,7 @@ function syncFeatured() {
 
 function setPanel(i, exp, instant = false) {
   if (!exp || showing[i] === exp) return;
+  if (showing[i]?.video) leaving.set(showing[i], performance.now() + FADE_MS);
   showing[i] = exp;
   const p = panels[i];
   p.href = exp.href;
@@ -55,9 +69,10 @@ function setPanel(i, exp, instant = false) {
   p.querySelector('.caption-t').textContent = exp.title;
   const img = p.querySelector('img');
   img.src = exp.img;
-  img.alt = `${exp.title}, rendered as ${i === 0 ? 'CP437 characters' : 'a halftone print'}`;
+  img.alt = `${exp.title}, rendered as ${i === 0 && !soloHalftone ? 'CP437 characters' : 'a halftone print'}`;
   if (i === featured()) syncFeatured();
   press?.show(i, exp.slot, instant || reducedMotion.matches);
+  startClip(exp);
 }
 
 // Hover/focus an index row → it takes over the featured panel.
@@ -79,17 +94,27 @@ panels.forEach((p, i) => {
   p.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') held[i] = true; });
   p.addEventListener('pointerleave', () => { held[i] = false; });
 });
+// The experiment panel i moves to next: the following one, skipping the
+// one the other (visible) panel shows.
+function nextFor(i) {
+  const other = solo.matches ? null : showing[1 - i];
+  const cur = experiments.indexOf(showing[i]);
+  for (let k = 1; k <= experiments.length; k++) {
+    const next = experiments[(cur + k) % experiments.length];
+    if (next !== other) return next;
+  }
+  return null;
+}
 let turn = 0;
 setInterval(() => {
   const i = turn++ % 2;
   if (held[i] || document.hidden || reducedMotion.matches) return;
   if (i === 1 && solo.matches) return; // halftone hidden
-  const other = solo.matches ? null : showing[1 - i];
-  const cur = experiments.indexOf(showing[i]);
-  for (let k = 1; k <= experiments.length; k++) {
-    const next = experiments[(cur + k) % experiments.length];
-    if (next !== other) { setPanel(i, next); break; }
+  const next = nextFor(i);
+  if (solo.matches && experiments.indexOf(next) <= experiments.indexOf(showing[i])) {
+    setSoloHalftone(!soloHalftone); // wrapped round: switch mode
   }
+  setPanel(i, next);
 }, ROTATE_MS / 2);
 
 // Light/dark toggle. The CSS swaps the page palette and blend mode (multiply
@@ -104,6 +129,125 @@ toggle.addEventListener('click', () => {
   try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
   press?.set_dark(dark);
 });
+
+// ── Video sources ─────────────────────────────────────────────────────────
+//
+// Experiments with data-video have a short greyscale loop (capture/ in the
+// source repo). Each plays in a hidden, muted, inline <video>; the renderer
+// copies new frames into the experiment's texture, so the clip goes through
+// the same cross-fade and shaders as the stills. The still image (the clip's
+// poster frame) stays as the texture until the first frame arrives, and is
+// all that's shown when video can't autoplay (e.g. iOS Low Power Mode),
+// with reduced motion, or in static mode.
+const FADE_MS = 2200; // ≥ the renderer's cross-fade
+const videoBox = Object.assign(document.createElement('div'), { ariaHidden: 'true' });
+videoBox.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+document.body.append(videoBox);
+let videoActive = false; // renderer running and hero on screen
+const leaving = new Map(); // exp → time its fade-out ends
+
+// Clips are downloaded once, whole, and played from a blob URL, so restarts
+// and loops never touch the network. They're also kept in Cache Storage
+// (secure contexts only) so later visits don't download them again; caches
+// for older CLIPS_V versions are deleted.
+const CLIP_CACHE = `home-clips-v${CLIPS_V}`;
+if (window.caches) {
+  caches.keys().then((ks) => ks.filter((k) => k.startsWith('home-clips-') && k !== CLIP_CACHE)
+    .forEach((k) => caches.delete(k))).catch(() => {});
+}
+
+async function fetchClip(url) {
+  let res = null;
+  try {
+    if (window.caches) {
+      const cache = await caches.open(CLIP_CACHE);
+      res = await cache.match(url);
+      if (!res) {
+        res = await fetch(url);
+        if (res.ok) await cache.put(url, res.clone());
+      }
+    }
+  } catch (e) { log('clip cache', e); res = null; }
+  if (!res) res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return URL.createObjectURL(await res.blob());
+}
+
+function clip(exp) {
+  if (!exp.video || exp.blocked) return null;
+  if (!exp.el) {
+    const v = document.createElement('video');
+    Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', disablePictureInPicture: true });
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    videoBox.append(v);
+    exp.el = v;
+    exp.fresh = false;
+    exp.ready = false;
+    if (v.requestVideoFrameCallback) {
+      const onFrame = () => { exp.fresh = true; v.requestVideoFrameCallback(onFrame); };
+      v.requestVideoFrameCallback(onFrame);
+    }
+    fetchClip(exp.video).then((url) => {
+      v.src = url;
+      exp.ready = true;
+      log('clip ready', exp.slug);
+      syncVideos();
+    }).catch((e) => { log('clip failed', exp.slug, e); exp.blocked = true; });
+  }
+  return exp.el;
+}
+
+// Restart a clip from its first frame when a panel switches to it. The
+// outgoing clip keeps playing through the cross-fade (see `leaving`), and
+// the next clip for each panel is already buffered at its first frame, so
+// both are in motion for the whole fade.
+function startClip(exp) {
+  const v = clip(exp);
+  if (v && exp.ready) { try { v.currentTime = 0; } catch (e) {} }
+  showing.forEach((e) => leaving.delete(e));
+  syncVideos();
+}
+
+// Fetch each visible panel's next clip ahead of its turn.
+function preloadNext() {
+  if (!videoActive || reducedMotion.matches) return;
+  for (const i of solo.matches ? [0] : [0, 1]) {
+    const exp = nextFor(i);
+    if (exp && !showing.includes(exp)) clip(exp);
+  }
+}
+
+function wanted(exp) {
+  return showing.includes(exp) || (leaving.get(exp) ?? 0) > performance.now();
+}
+
+function syncVideos() {
+  preloadNext();
+  for (const exp of experiments) {
+    const v = exp.el;
+    if (!v && !(videoActive && showing.includes(exp))) continue;
+    const want = videoActive && !reducedMotion.matches && wanted(exp);
+    const el = want ? clip(exp) : v;
+    if (!el || !exp.ready) continue;
+    if (want && el.paused) {
+      el.play().catch((e) => {
+        log('video', exp.slug, e.name);
+        if (e.name === 'NotAllowedError') exp.blocked = true; // e.g. iOS Low Power Mode
+      });
+    } else if (!want && !el.paused) {
+      el.pause();
+    }
+  }
+}
+
+function uploadVideos() {
+  for (const exp of experiments) {
+    const v = exp.el;
+    if (!v || !exp.ready || v.paused || !wanted(exp)) continue;
+    if (v.requestVideoFrameCallback && !exp.fresh) continue;
+    if (press.upload_video(exp.slot, v)) exp.fresh = false;
+  }
+}
 
 // ── GPU renderer ──────────────────────────────────────────────────────────
 
@@ -159,8 +303,10 @@ async function pickRenderer() {
 }
 
 // Backing size: CSS size × DPR (≤ 2), scaled down to fit the device limit.
+// The canvas bleeds a little past the hero (home.css); rects are relative
+// to the canvas itself.
 function sizeCanvas(canvas, maxDim) {
-  const r = hero.getBoundingClientRect();
+  const r = canvas.getBoundingClientRect();
   let dpr = Math.min(devicePixelRatio || 1, 2);
   dpr = Math.min(dpr, maxDim / Math.max(r.width, r.height, 1));
   canvas.width = Math.max(1, Math.round(r.width * dpr));
@@ -182,6 +328,8 @@ function goStatic(why) {
   log('static:', why);
   root.classList.remove('gl-ready');
   press = null;
+  videoActive = false;
+  syncVideos();
 }
 
 async function main() {
@@ -203,6 +351,7 @@ async function main() {
   await Promise.all(showing.map(upload));
   if (!press) return;
   press.set_dark(isDark());
+  press.set_halftone(0, soloHalftone);
   showing.forEach((exp, i) => press.show(i, exp.slot, true));
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
   idle(() => experiments.filter((e) => !showing.includes(e)).forEach(upload));
@@ -212,12 +361,21 @@ async function main() {
 
   let visible = true;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(hero);
+  const activity = () => {
+    const on = visible && !document.hidden && !!press;
+    if (on !== videoActive) { videoActive = on; syncVideos(); }
+  };
+  document.addEventListener('visibilitychange', activity);
+  reducedMotion.addEventListener('change', syncVideos);
+  setInterval(syncVideos, 1000); // let fade-outs expire
 
   const t0 = performance.now();
   const frame = (now) => {
     if (!press) return;
     if (press.failed()) return goStatic('gpu error');
+    activity();
     if (visible) {
+      uploadVideos();
       const t = reducedMotion.matches ? 0 : (now - t0) / 1000;
       if (press.render(t) && !root.classList.contains('gl-ready')) root.classList.add('gl-ready');
     }

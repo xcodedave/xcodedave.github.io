@@ -78,6 +78,15 @@ export class Press {
         wasm.press_set_dark(this.__wbg_ptr, dark);
     }
     /**
+     * Render `panel` as a halftone (true) or in glyph mode (false). On
+     * portrait phones the page shows one panel and alternates its mode.
+     * @param {number} panel
+     * @param {boolean} on
+     */
+    set_halftone(panel, on) {
+        wasm.press_set_halftone(this.__wbg_ptr, panel, on);
+    }
+    /**
      * Canvas backing size and panel rects (`[x, y, w, h]` per panel), all
      * in device px.
      * @param {number} canvas_w
@@ -101,6 +110,19 @@ export class Press {
      */
     show(panel, slot, instant) {
         wasm.press_show(this.__wbg_ptr, panel, slot, instant);
+    }
+    /**
+     * Copy the current frame of `video` into `slot`, replacing the slot's
+     * still image on first use. The clips are greyscale, so the shaders'
+     * `.r` read is the luminance, as with the R8 stills. Keeps the slot's
+     * focus point. Returns false if the video has no frame yet.
+     * @param {number} slot
+     * @param {HTMLVideoElement} video
+     * @returns {boolean}
+     */
+    upload_video(slot, video) {
+        const ret = wasm.press_upload_video(this.__wbg_ptr, slot, video);
+        return ret !== 0;
     }
 }
 if (Symbol.dispose) Press.prototype[Symbol.dispose] = Press.prototype.free;
@@ -841,6 +863,10 @@ function __wbg_get_imports() {
         __wbg_readPixels_7c7b54a733248182: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7) {
             arg0.readPixels(arg1, arg2, arg3, arg4, arg5 >>> 0, arg6 >>> 0, arg7);
         }, arguments); },
+        __wbg_readyState_38109b2408eb7368: function(arg0) {
+            const ret = arg0.readyState;
+            return ret;
+        },
         __wbg_renderbufferStorageMultisample_d5b01825cc08514b: function(arg0, arg1, arg2, arg3, arg4, arg5) {
             arg0.renderbufferStorageMultisample(arg1 >>> 0, arg2, arg3 >>> 0, arg4, arg5);
         },

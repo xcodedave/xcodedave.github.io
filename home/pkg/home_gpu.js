@@ -78,6 +78,15 @@ export class Press {
         wasm.press_set_dark(this.__wbg_ptr, dark);
     }
     /**
+     * Render `panel` as a halftone (true) or in glyph mode (false). On
+     * portrait phones the page shows one panel and alternates its mode.
+     * @param {number} panel
+     * @param {boolean} on
+     */
+    set_halftone(panel, on) {
+        wasm.press_set_halftone(this.__wbg_ptr, panel, on);
+    }
+    /**
      * Canvas backing size and panel rects (`[x, y, w, h]` per panel), all
      * in device px.
      * @param {number} canvas_w
@@ -101,6 +110,19 @@ export class Press {
      */
     show(panel, slot, instant) {
         wasm.press_show(this.__wbg_ptr, panel, slot, instant);
+    }
+    /**
+     * Copy the current frame of `video` into `slot`, replacing the slot's
+     * still image on first use. The clips are greyscale, so the shaders'
+     * `.r` read is the luminance, as with the R8 stills. Keeps the slot's
+     * focus point. Returns false if the video has no frame yet.
+     * @param {number} slot
+     * @param {HTMLVideoElement} video
+     * @returns {boolean}
+     */
+    upload_video(slot, video) {
+        const ret = wasm.press_upload_video(this.__wbg_ptr, slot, video);
+        return ret !== 0;
     }
 }
 if (Symbol.dispose) Press.prototype[Symbol.dispose] = Press.prototype.free;
@@ -746,6 +768,10 @@ function __wbg_get_imports() {
             const ret = arg0.queue;
             return ret;
         },
+        __wbg_readyState_38109b2408eb7368: function(arg0) {
+            const ret = arg0.readyState;
+            return ret;
+        },
         __wbg_reason_81de8a68b87ded47: function(arg0) {
             const ret = arg0.reason;
             return (__wbindgen_enum_GpuDeviceLostReason.indexOf(ret) + 1 || 3) - 1;
@@ -911,6 +937,14 @@ function __wbg_get_imports() {
             const ret = arg0.valueOf();
             return ret;
         },
+        __wbg_videoHeight_0d108b7f03cde4ef: function(arg0) {
+            const ret = arg0.videoHeight;
+            return ret;
+        },
+        __wbg_videoWidth_34b4e257cb35c6ca: function(arg0) {
+            const ret = arg0.videoWidth;
+            return ret;
+        },
         __wbg_warn_228ff2257384d295: function(arg0) {
             console.warn(arg0);
         },
@@ -936,7 +970,7 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUUncapturedErrorEvent")], shim_idx: 47, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__11);
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__13);
             return ret;
         },
         __wbindgen_generic_0000000000000004: function(arg0) {
@@ -973,8 +1007,8 @@ function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bin
     wasm.wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true_(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__11(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__11(arg0, arg1, arg2);
+function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__13(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__13(arg0, arg1, arg2);
 }
 
 function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue__core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_3772d34b2773f059___JsError___true_(arg0, arg1, arg2) {
