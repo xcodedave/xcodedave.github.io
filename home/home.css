@@ -1,7 +1,9 @@
 :root {
   --paper: #cbc8c1;
-  --ink: #2b2a28;
-  --ink-soft: #5d5a54;
+  /* Text is multiplied onto the paper (see below), so these are multiply
+     factors chosen to read as #2b2a28 / #5d5a54 on the #cbc8c1 paper. */
+  --ink: #363635;
+  --ink-soft: #75736f;
   --glyph-ink: #2e2e2e;
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --serif: "Iowan Old Style", "Charter", "Bitstream Charter", "Palatino Linotype", Georgia, serif;
@@ -28,6 +30,15 @@ body {
 
 a { color: inherit; }
 
+/* Print the text on the paper: multiply, like the shader panels, so the
+   paper texture shows through the ink. */
+.masthead,
+.lower,
+.caption,
+.archive-link {
+  mix-blend-mode: multiply;
+}
+
 .page {
   max-width: 1240px;
   margin: 0 auto;
@@ -52,7 +63,7 @@ a { color: inherit; }
   line-height: 0.9;
   letter-spacing: -0.035em;
   text-decoration: none;
-  color: #353432;
+  color: #434242; /* × paper ≈ #353432 */
 }
 
 .masthead ol {
@@ -218,7 +229,7 @@ html.gl-ready .plate img { opacity: 0; }
   z-index: 3;
   font-size: 0.65rem;
   letter-spacing: 0.04em;
-  color: #8a877f;
+  color: #adaca8; /* × paper ≈ #8a877f */
   text-decoration: none;
 }
 
