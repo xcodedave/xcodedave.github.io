@@ -5,7 +5,7 @@
 //   /?static     no GPU rendering
 //   /?debug      log renderer decisions to the console
 
-const V = 10; // cache-buster for the wasm/js imports; bump on deploy
+const V = 11; // cache-buster for the wasm/js imports; bump on deploy
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const log = (...a) => { if (debug) console.log('[home]', ...a); };
@@ -69,11 +69,11 @@ for (const r of rows) {
 syncFeatured();
 solo.addEventListener('change', syncFeatured);
 
-// Carousel: each visible panel cross-fades to its next experiment every 5 s
-// (wrapping round); the two panels are staggered by 2.5 s and never show the
+// Carousel: each visible panel cross-fades to its next experiment every 8.75 s
+// (wrapping round); the two panels are staggered by half that and never show the
 // same experiment. A panel holds still only while a mouse rests on it, so it
 // can be clicked; touches and the index list don't pause anything.
-const ROTATE_MS = 5000;
+const ROTATE_MS = 8750; // 5 s × 1.75
 const held = [false, false];
 panels.forEach((p, i) => {
   p.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') held[i] = true; });
