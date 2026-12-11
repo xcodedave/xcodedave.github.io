@@ -147,7 +147,7 @@ html.gl-ready .plate img { opacity: 0; }
 .panel:focus-visible { outline: none; }
 .panel:focus-visible .plate { outline: 2px solid var(--ink); outline-offset: 4px; }
 
-/* ── Index + tagline ──────────────────────────────────────────────────── */
+/* ── Index + blurb ────────────────────────────────────────────────────── */
 
 .lower {
   display: grid;
