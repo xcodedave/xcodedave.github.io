@@ -1,19 +1,103 @@
----
-layout: default
-permalink: /archive/
----
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>ThoughtLab – Experiments in code</title>
 
-<div class="posts">
-  {% for post in site.posts %}
+        <meta charset="utf-8" />
+    <meta content='text/html; charset=utf-8' http-equiv='Content-Type'>
+    <meta http-equiv='X-UA-Compatible' content='IE=edge'>
+    <meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0'>
+
+    
+    <meta name="description" content="Experiments in code">
+    <meta property="og:description" content="Experiments in code" />
+    
+    <meta name="author" content="ThoughtLab" />
+
+    
+
+    <!--[if lt IE 9]>
+      <script src="http://html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+
+    <link rel="stylesheet" type="text/css" href="/style.css" />
+    <link rel="alternate" type="application/rss+xml" title="ThoughtLab - Experiments in code" href="/feed.xml" />
+
+    <!-- Created with Jekyll Now - http://github.com/barryclark/jekyll-now -->
+  </head>
+
+  <body>
+    <div class="wrapper-masthead">
+      <div class="container">
+        <header class="masthead clearfix">
+          <a href="/archive/" class="site-avatar"><img src="https://raw.githubusercontent.com/xcodedave/xcodedave.github.io/master/images/thoughtlab-logo.png" /></a>
+
+          <div class="site-info">
+            <h1 class="site-name"><a href="/archive/">ThoughtLab</a></h1>
+            <p class="site-description">Experiments in code</p>
+          </div>
+
+          <nav>
+            <a href="/archive/">Blog</a>
+            <a href="/about">About</a>
+          </nav>
+        </header>
+      </div>
+    </div>
+
+    <div id="main" role="main" class="container">
+      <div class="posts">
+  
     <article class="post">
 
-      <h1><a href="{{ site.baseurl }}{{ post.url }}">{{ post.title }}</a></h1>
+      <h1><a href="/Experiment-No1/">Experiment No.1</a></h1>
 
       <div class="entry">
-        {{ post.excerpt }}
+        <p><a href="https://github.com/kripken/emscripten">Emscripten</a> is a very cool piece of technology developed by <a href="https://twitter.com/kripken">Alon Zakai</a>; a researcher at <a href="https://www.mozilla.org/en-US/mission/">Mozilla</a>. Its purpose is to serve as a backend to the <a href="http://llvm.org/">LLVM compiler</a>, translating LLVM intermediary code to JavaScript. This allows almost any code written for languages capable of targeting LLVM to be ported to JavaScript.</p>
+
+
       </div>
 
-      <a href="{{ site.baseurl }}{{ post.url }}" class="read-more">Read More</a>
+      <a href="/Experiment-No1/" class="read-more">Read More</a>
     </article>
-  {% endfor %}
+  
+    <article class="post">
+
+      <h1><a href="/0-Hello-World/">Hello World.</a></h1>
+
+      <div class="entry">
+        <p>Ahh, the obligatory ‘hello world’ first post on this blog. I’m still configuring this to get it exactly how I want, but <a href="https://github.com/barryclark/jekyll-now">Jekyll Now</a> has proven very easy to work with.</p>
+
+
+      </div>
+
+      <a href="/0-Hello-World/" class="read-more">Read More</a>
+    </article>
+  
 </div>
+    </div>
+
+    <div class="wrapper-footer">
+      <div class="container">
+        <footer class="footer">
+          
+
+
+
+<a href="https://github.com/xcodedave/"><i class="svg-icon github"></i></a>
+
+
+
+
+<a href="https://www.twitter.com/xcodedave"><i class="svg-icon twitter"></i></a>
+
+
+
+        </footer>
+      </div>
+    </div>
+
+    
+
+  </body>
+</html>

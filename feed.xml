@@ -1,21 +1,38 @@
----
-layout: null
----
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>{{ site.name | xml_escape }}</title>
-    <description>{{ site.description | xml_escape }}</description>
-    <link>{{ site.url }}</link>
-    <atom:link href="{{ site.url }}/feed.xml" rel="self" type="application/rss+xml" />
-    {% for post in site.posts limit:10 %}
+    <title>ThoughtLab</title>
+    <description>Experiments in code</description>
+    <link>http://xcodedave.github.io</link>
+    <atom:link href="http://xcodedave.github.io/feed.xml" rel="self" type="application/rss+xml" />
+    
       <item>
-        <title>{{ post.title | xml_escape }}</title>
-        <description>{{ post.content | xml_escape }}</description>
-        <pubDate>{{ post.date | date: "%a, %d %b %Y %H:%M:%S %z" }}</pubDate>
-        <link>{{ site.url }}{{ post.url }}</link>
-        <guid isPermaLink="true">{{ site.url }}{{ post.url }}</guid>
+        <title>Experiment No.1</title>
+        <description>&lt;p&gt;&lt;a href=&quot;https://github.com/kripken/emscripten&quot;&gt;Emscripten&lt;/a&gt; is a very cool piece of technology developed by &lt;a href=&quot;https://twitter.com/kripken&quot;&gt;Alon Zakai&lt;/a&gt;; a researcher at &lt;a href=&quot;https://www.mozilla.org/en-US/mission/&quot;&gt;Mozilla&lt;/a&gt;. Its purpose is to serve as a backend to the &lt;a href=&quot;http://llvm.org/&quot;&gt;LLVM compiler&lt;/a&gt;, translating LLVM intermediary code to JavaScript. This allows almost any code written for languages capable of targeting LLVM to be ported to JavaScript.&lt;/p&gt;
+
+&lt;p&gt;Another very cool feature of Emscripten is that many libraries are supported, including SDL, and OpenGL ES calls - which get mapped to the relevant WebGL calls.&lt;/p&gt;
+
+&lt;p&gt;As a preliminary test of this technology, I ported an old &lt;a href=&quot;https://en.wikipedia.org/wiki/Simplex_noise&quot;&gt;simplex noise&lt;/a&gt; based terrain generator written in C++ and OpenGL to be viewable in-browser. After installing the &lt;a href=&quot;https://kripken.github.io/emscripten-site/docs/getting_started/downloads.html&quot;&gt;Emscripten SDK package&lt;/a&gt; and reading the documentation on &lt;a href=&quot;http://www.glfw.org/docs/latest/&quot;&gt;GLFW&lt;/a&gt; to setup a WebGL context, the port was complete within half an hour.&lt;/p&gt;
+
+&lt;p&gt;A few things could vastly improve this demo; namely preventing the camera from intersecting the terrain - alas, here is experiment no.1:&lt;/p&gt;
+
+&lt;iframe width=&quot;100%&quot; height=&quot;450&quot; src=&quot;/birds/birds.html&quot; frameborder=&quot;0&quot; scrolling=&quot;no&quot;&gt; &lt;/iframe&gt;
+</description>
+        <pubDate>Tue, 09 Jun 2015 00:00:00 +0000</pubDate>
+        <link>http://xcodedave.github.io/Experiment-No1/</link>
+        <guid isPermaLink="true">http://xcodedave.github.io/Experiment-No1/</guid>
       </item>
-    {% endfor %}
+    
+      <item>
+        <title>Hello World.</title>
+        <description>&lt;p&gt;Ahh, the obligatory ‘hello world’ first post on this blog. I’m still configuring this to get it exactly how I want, but &lt;a href=&quot;https://github.com/barryclark/jekyll-now&quot;&gt;Jekyll Now&lt;/a&gt; has proven very easy to work with.&lt;/p&gt;
+
+&lt;p&gt;Something I intend to experiment with shortly is to embed canvas elements/webgl into my posts, but that’ll take some figuring out… :)&lt;/p&gt;
+</description>
+        <pubDate>Tue, 09 Jun 2015 00:00:00 +0000</pubDate>
+        <link>http://xcodedave.github.io/0-Hello-World/</link>
+        <guid isPermaLink="true">http://xcodedave.github.io/0-Hello-World/</guid>
+      </item>
+    
   </channel>
 </rss>
