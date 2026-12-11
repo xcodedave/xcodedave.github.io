@@ -60,7 +60,7 @@ export class Press {
         return ret !== 0;
     }
     /**
-     * Draw a frame if the 12 Hz tick advanced, a transition is running, or
+     * Draw a frame if the 60 Hz tick advanced, a transition is running, or
      * something changed. `t` in seconds. Returns true if a frame was drawn.
      * @param {number} t
      * @returns {boolean}

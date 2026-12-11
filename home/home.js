@@ -5,7 +5,7 @@
 //   /?static     no GPU rendering
 //   /?debug      log renderer decisions to the console
 
-const V = 2; // cache-buster for the wasm/js imports; bump on deploy
+const V = 3; // cache-buster for the wasm/js imports; bump on deploy
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const log = (...a) => { if (debug) console.log('[home]', ...a); };
@@ -59,21 +59,26 @@ for (const r of rows) {
 }
 rows.forEach((r) => r.setAttribute('aria-current', String(r.dataset.slug === showing[1].slug)));
 
-// The glyph panel slowly cycles through the experiments the halftone panel
-// isn't showing. Paused while the pointer is over the hero or index.
+// Carousel: each panel cross-fades to its next experiment every 5 s; the two
+// panels are staggered by 2.5 s and never show the same experiment. Paused
+// while the pointer is over the panels or the index.
+const ROTATE_MS = 5000;
 let hovering = false;
 for (const el of [hero, document.querySelector('.index')]) {
   el.addEventListener('pointerenter', () => { hovering = true; });
   el.addEventListener('pointerleave', () => { hovering = false; });
 }
+let turn = 0;
 setInterval(() => {
+  const i = turn++ % 2;
   if (hovering || document.hidden || reducedMotion.matches) return;
-  const cur = experiments.indexOf(showing[0]);
+  const other = showing[1 - i];
+  const cur = experiments.indexOf(showing[i]);
   for (let k = 1; k <= experiments.length; k++) {
     const next = experiments[(cur + k) % experiments.length];
-    if (next !== showing[1]) { setPanel(0, next); break; }
+    if (next !== other) { setPanel(i, next); break; }
   }
-}, 7000);
+}, ROTATE_MS / 2);
 
 // ── GPU renderer ──────────────────────────────────────────────────────────
 
