@@ -3,15 +3,15 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, '../..');
+const repoRoot = path.resolve(__dirname, '..');
 
 const experiments = [
-  { name: 'forlorn',        url: 'https://xcodedave.github.io/experiments/forlorn/',       wait: 4000 },
-  { name: 'sevenbillion',   url: 'https://xcodedave.github.io/experiments/sevenbillion/',  wait: 2000 },
-  { name: 'swift-voxel',    url: 'https://xcodedave.github.io/experiments/swift-voxel/',  wait: 4000 },
-  { name: 'flight',         url: 'https://xcodedave.github.io/experiments/flight/',        wait: 10000 },
-  { name: 'avd-to-lottie',  url: 'https://xcodedave.github.io/experiments/avd-to-lottie/', wait: 4000 },
-  { name: 'screech',        url: 'https://xcodedave.github.io/experiments/screech/',       wait: 4000 },
+  { name: 'forlorn',        url: 'https://xcodedave.github.io/forlorn/',       wait: 4000 },
+  { name: 'sevenbillion',   url: 'https://xcodedave.github.io/sevenbillion/',  wait: 2000 },
+  { name: 'swift-voxel',    url: 'https://xcodedave.github.io/swift-voxel/',  wait: 4000 },
+  { name: 'flight',         url: 'https://xcodedave.github.io/flight/',        wait: 10000 },
+  { name: 'avd-to-lottie',  url: 'https://xcodedave.github.io/avd-to-lottie/', wait: 4000 },
+  { name: 'screech',        url: 'https://xcodedave.github.io/screech/',       wait: 4000 },
 ];
 
 const browser = await chromium.launch({
@@ -32,7 +32,7 @@ for (const { name, url, wait } of experiments) {
     await page.goto(url, { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(wait);
 
-    const outPath = path.join(repoRoot, 'experiments', name, 'preview.png');
+    const outPath = path.join(repoRoot, name, 'preview.png');
     await page.screenshot({ path: outPath, type: 'png' });
     console.log(`  Saved -> ${outPath}`);
   } catch (err) {

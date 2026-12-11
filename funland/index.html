@@ -5,8 +5,8 @@
     <title>Welcome to Funland!</title>
     
 <script type="module">
-import init, * as bindings from '/experiments/funland/client-da9d72c8a395a710.js';
-const wasm = await init({ module_or_path: '/experiments/funland/client-da9d72c8a395a710_bg.wasm' });
+import init, * as bindings from '/funland/client-da9d72c8a395a710.js';
+const wasm = await init({ module_or_path: '/funland/client-da9d72c8a395a710_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -234,7 +234,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
         background: #87a3ff;
       }
     </style>
-  <link rel="modulepreload" href="/experiments/funland/client-da9d72c8a395a710.js" crossorigin="anonymous" integrity="sha384-9JkoDoblJrHy73HdAZ+WMrKadqOuAvBuw0rQTaycolf3nwPWoHH7nh/4IPRaPbje"><link rel="preload" href="/experiments/funland/client-da9d72c8a395a710_bg.wasm" crossorigin="anonymous" integrity="sha384-nwx1PTXpMsI0jN9RDwxwqUbF5tzQgfnn6+Gyj6pnQMAGUS7KqImxifs2u4dXDgfD" as="fetch" type="application/wasm"></head>
+  <link rel="modulepreload" href="/funland/client-da9d72c8a395a710.js" crossorigin="anonymous" integrity="sha384-9JkoDoblJrHy73HdAZ+WMrKadqOuAvBuw0rQTaycolf3nwPWoHH7nh/4IPRaPbje"><link rel="preload" href="/funland/client-da9d72c8a395a710_bg.wasm" crossorigin="anonymous" integrity="sha384-nwx1PTXpMsI0jN9RDwxwqUbF5tzQgfnn6+Gyj6pnQMAGUS7KqImxifs2u4dXDgfD" as="fetch" type="application/wasm"></head>
   <body>
     <canvas id="game" tabindex="0"></canvas>
     <div id="nameplates"></div>

@@ -8,8 +8,8 @@
     <!-- Built by Trunk: crates/app, compiled to wasm and loaded as the page's main module. -->
     
 <script type="module">
-import init, * as bindings from '/experiments/nededilerya/app-b7af96a0d2eb8701.js';
-const wasm = await init({ module_or_path: '/experiments/nededilerya/app-b7af96a0d2eb8701_bg.wasm' });
+import init, * as bindings from '/nededilerya/app-b7af96a0d2eb8701.js';
+const wasm = await init({ module_or_path: '/nededilerya/app-b7af96a0d2eb8701_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -19,14 +19,14 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 
 </script>
     <!-- Trunk manages its own tailwindcss CLI - no Node.js/npm needed. -->
-    <link rel="stylesheet" href="/experiments/nededilerya/tailwind-93a37a476e64bcad.css" integrity="sha384-IGyGJAIaQnpFPVQIKT9JPuZHqXAjDLvyG6NrRK4uNBMl4RjuGu7r7Ew18kOxg25p"/>
+    <link rel="stylesheet" href="/nededilerya/tailwind-93a37a476e64bcad.css" integrity="sha384-IGyGJAIaQnpFPVQIKT9JPuZHqXAjDLvyG6NrRK4uNBMl4RjuGu7r7Ew18kOxg25p"/>
     <!-- crates/worker is built separately (see crates/worker/build.sh, invoked as a
          Trunk pre_build hook - see Trunk.toml) since it's a Web Worker, not the
          page's main module. These two links pull its output + JS bootstrap into
          the site as static files. -->
     
     
-  <link rel="modulepreload" href="/experiments/nededilerya/app-b7af96a0d2eb8701.js" crossorigin="anonymous" integrity="sha384-oHHc2hkrxtrWKCKqzy4vz0UbIVIxje6sdgR03VWqw67At7OlUqepoh29dbInlOWH"><link rel="preload" href="/experiments/nededilerya/app-b7af96a0d2eb8701_bg.wasm" crossorigin="anonymous" integrity="sha384-OyhqCqlYu//4w2fvly6GyVTt5hlBeYzx9WbeZDuPTZCEfyMAgR32B4gkWtxOBQWv" as="fetch" type="application/wasm"></head>
+  <link rel="modulepreload" href="/nededilerya/app-b7af96a0d2eb8701.js" crossorigin="anonymous" integrity="sha384-oHHc2hkrxtrWKCKqzy4vz0UbIVIxje6sdgR03VWqw67At7OlUqepoh29dbInlOWH"><link rel="preload" href="/nededilerya/app-b7af96a0d2eb8701_bg.wasm" crossorigin="anonymous" integrity="sha384-OyhqCqlYu//4w2fvly6GyVTt5hlBeYzx9WbeZDuPTZCEfyMAgR32B4gkWtxOBQWv" as="fetch" type="application/wasm"></head>
   <body class="h-full bg-slate-950 text-slate-100 antialiased">
     <div class="flex min-h-full flex-col items-center px-4 py-12">
       <div class="w-full max-w-2xl space-y-8">
