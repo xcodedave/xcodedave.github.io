@@ -5,7 +5,7 @@
 //   /?static     no GPU rendering
 //   /?debug      log renderer decisions to the console
 
-const V = 1; // cache-buster for the wasm/js imports; bump on deploy
+const V = 2; // cache-buster for the wasm/js imports; bump on deploy
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const log = (...a) => { if (debug) console.log('[home]', ...a); };

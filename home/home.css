@@ -95,6 +95,9 @@ a { color: inherit; }
   height: 100%;
   pointer-events: none;
   z-index: 1;
+  /* Print on the paper: multiply, so the panels only ever darken it and the
+     paper texture shows through the ink. */
+  mix-blend-mode: multiply;
 }
 
 .panel {
@@ -113,7 +116,6 @@ a { color: inherit; }
 }
 
 .panel--halftone .plate { aspect-ratio: 1.5; }
-.panel--glyph .plate { background: var(--glyph-ink); }
 
 .plate img {
   position: absolute;
@@ -126,11 +128,9 @@ a { color: inherit; }
 }
 
 /* Static fallback (no WebGPU/WebGL2, or ?static): still print-like. */
-.panel--glyph .plate img { filter: grayscale(1) contrast(1.35); opacity: 0.85; }
-.panel--halftone .plate img { filter: grayscale(1) contrast(1.25); mix-blend-mode: multiply; }
+.plate img { filter: grayscale(1) contrast(1.3); mix-blend-mode: multiply; }
 
 html.gl-ready .plate img { opacity: 0; }
-html.gl-ready .panel--glyph .plate { background: transparent; }
 
 .caption {
   font-size: 12px;
