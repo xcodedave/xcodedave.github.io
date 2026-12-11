@@ -1,18 +1,235 @@
----
-layout: default
----
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Experiments</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
 
-<div class="posts">
-  {% for post in site.posts %}
-    <article class="post">
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #282a36;
+      color: #ccccdd;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 32px 64px;
+    }
 
-      <h1><a href="{{ site.baseurl }}{{ post.url }}">{{ post.title }}</a></h1>
+    .wrap {
+      width: 75%;
+      max-width: 675px;
+    }
 
-      <div class="entry">
-        {{ post.excerpt }}
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .card {
+      position: relative;
+      display: block;
+      aspect-ratio: 1;
+      overflow: visible;
+      text-decoration: none;
+      border-radius: 8px;
+      z-index: 0;
+      transition: z-index 0s 0.15s;
+    }
+
+    .card:hover {
+      z-index: 10;
+      transition: z-index 0s 0s;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      transform: scale(1);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                  box-shadow 0.3s ease;
+      will-change: transform;
+    }
+
+    .card:hover .card-inner {
+      transform: scale(1.06);
+      box-shadow: 0 16px 56px rgba(0, 0, 0, 0.6);
+    }
+
+    .card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background: #1a1a24;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        transparent 20%,
+        rgba(0, 0, 0, 0.55) 60%,
+        rgba(0, 0, 0, 0.95) 100%
+      );
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .card:hover .overlay {
+      opacity: 1;
+    }
+
+    .card.dark-overlay .overlay {
+      background: linear-gradient(
+        to bottom,
+        transparent 10%,
+        rgba(0, 0, 0, 0.6) 50%,
+        rgba(0, 0, 0, 0.97) 100%
+      );
+    }
+
+    .info {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 16px;
+      transform: translateY(6px);
+      opacity: 0;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .card:hover .info {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .title {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #e8e8f0;
+      margin-bottom: 4px;
+      letter-spacing: 0.01em;
+    }
+
+    .archive-link {
+      position: fixed;
+      right: 12px;
+      bottom: 10px;
+      font-size: 0.65rem;
+      color: #5c5e72;
+      text-decoration: none;
+      letter-spacing: 0.04em;
+      transition: color 0.2s ease;
+    }
+
+    .archive-link:hover {
+      color: #9999b8;
+    }
+
+    .desc {
+      font-size: 0.72rem;
+      line-height: 1.5;
+      color: #9999b8;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+<div class="grid">
+
+    <a class="card" href="/experiments/tiling/">
+      <div class="card-inner">
+        <img src="/experiments/tiling/preview.png" alt="Tiling">
+        <div class="overlay"></div>
+        <div class="info">
+          <span class="title">Tiling</span>
+          <p class="desc">Explore tilings and Islamic star geometry.</p>
+        </div>
       </div>
+    </a>
 
-      <a href="{{ site.baseurl }}{{ post.url }}" class="read-more">Read More</a>
-    </article>
-  {% endfor %}
-</div>
+    <a class="card" href="/experiments/forlorn/">
+      <div class="card-inner">
+        <img src="/experiments/forlorn/preview.png" alt="Forlorn">
+        <div class="overlay"></div>
+        <div class="info">
+          <span class="title">Forlorn</span>
+          <p class="desc">An ASCII 3D game rendered entirely in a terminal-style monospace grid. Walk through a desolate landscape with ambient desert sounds and rain.</p>
+        </div>
+      </div>
+    </a>
+
+    <a class="card" href="/experiments/sevenbillion/">
+      <div class="card-inner">
+        <img src="/experiments/sevenbillion/preview.png" alt="7,000,000,000">
+        <div class="overlay"></div>
+        <div class="info">
+          <span class="title">7,000,000,000</span>
+          <p class="desc">A match-3 puzzle game set in space, built in Rust/WASM with WebGPU. Features spatial audio and atmospheric visuals.</p>
+        </div>
+      </div>
+    </a>
+
+    <a class="card" href="/experiments/swift-voxel/">
+      <div class="card-inner">
+        <img src="/experiments/swift-voxel/preview.png" alt="SwiftVoxel">
+        <div class="overlay"></div>
+        <div class="info">
+          <span class="title">SwiftVoxel</span>
+          <p class="desc">A WebGPU voxel editor running in the browser. Place and remove blocks to sculpt 3D structures in real time.</p>
+        </div>
+      </div>
+    </a>
+
+    <a class="card dark-overlay" href="/experiments/flight/">
+      <div class="card-inner">
+        <img src="/experiments/flight/preview.png" alt="Flight">
+        <div class="overlay"></div>
+        <div class="info">
+          <span class="title">Flight</span>
+          <p class="desc">An infinite low-poly 3D terrain with a flock of birds, inspired by <em>The Conference of the Birds</em> — a Persian poem by Sufi poet Farid ud-Din Attar.</p>
+        </div>
+      </div>
+    </a>
+
+    <a class="card" href="/experiments/avd-to-lottie/">
+      <div class="card-inner">
+        <img src="/experiments/avd-to-lottie/preview.png" alt="AVD to Lottie">
+        <div class="overlay"></div>
+        <div class="info">
+          <span class="title">AVD ↔ Lottie</span>
+          <p class="desc">Convert Android Vector Drawable animation files to Lottie JSON format, entirely in the browser via WASM.</p>
+        </div>
+      </div>
+    </a>
+
+    <a class="card" href="/experiments/screech/">
+      <div class="card-inner">
+        <img src="/experiments/screech/preview.png" alt="Screech">
+        <div class="overlay"></div>
+        <div class="info">
+          <span class="title">Screech Chat</span>
+          <p class="desc">A WebRTC chat that uses your speakers and microphone as an audio modem — screeching to discover and connect to nearby peers without a server.</p>
+        </div>
+      </div>
+    </a>
+
+  </div>
+  </div>
+  <a class="archive-link" href="/archive/">archive</a>
+</body>
+</html>
