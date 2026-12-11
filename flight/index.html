@@ -4,14 +4,17 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Flight</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
     <canvas id="flight-canvas"></canvas>
     <div id="loading">Loading...</div>
     <script type="module">
-        import init from './pkg/flight_web.js';
-        await init();
+        // Bump V on every deploy so browsers (iOS Safari especially) fetch the
+        // new script, wasm and stylesheet instead of cached copies.
+        const V = 3;
+        const { default: init } = await import(`./pkg/flight_web.js?v=${V}`);
+        await init({ module_or_path: `./pkg/flight_web_bg.wasm?v=${V}` });
         document.getElementById('loading').style.display = 'none';
     </script>
 </body>
