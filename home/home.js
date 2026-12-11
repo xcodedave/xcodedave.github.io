@@ -5,7 +5,7 @@
 //   /?static     no GPU rendering
 //   /?debug      log renderer decisions to the console
 
-const V = 21; // cache-buster for the wasm/js imports; bump on deploy
+const V = 26; // cache-buster for the wasm/js imports; bump on deploy
 const CLIPS_V = 2; // bump when the video clips change (their cache key)
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -240,12 +240,57 @@ function syncVideos() {
   }
 }
 
+// How video frames reach the GPU. Most browsers copy straight from the
+// <video>; Firefox's WebGPU only accepts images and canvases as a copy
+// source (a TypeError), so there each frame is drawn into a 2D canvas first
+// (~0.5-1 ms a frame, so only where needed). Probed once on a throwaway
+// device; the WebGL2 path always copies from the video.
+let directVideoCopy = true;
+
+async function probeVideoCopy(adapter) {
+  try {
+    const dev = await adapter.requestDevice();
+    const texture = dev.createTexture({
+      size: [1, 1], format: 'rgba8unorm',
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+    let ok = true;
+    try {
+      dev.queue.copyExternalImageToTexture({ source: document.createElement('video') }, { texture }, [1, 1]);
+    } catch (e) {
+      ok = !(e instanceof TypeError); // an empty video may also throw, but not a TypeError
+    }
+    dev.destroy();
+    return ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Draw the clip's current frame into its own 2D canvas (the Firefox path).
+function frameCanvas(exp) {
+  const v = exp.el;
+  const w = v.videoWidth, h = v.videoHeight;
+  if (!w || !h || v.readyState < 2) return null;
+  if (!exp.canvas) {
+    exp.canvas = document.createElement('canvas');
+    exp.ctx = exp.canvas.getContext('2d', { alpha: false });
+  }
+  if (exp.canvas.width !== w) exp.canvas.width = w;
+  if (exp.canvas.height !== h) exp.canvas.height = h;
+  exp.ctx.drawImage(v, 0, 0, w, h);
+  return exp.canvas;
+}
+
 function uploadVideos() {
   for (const exp of experiments) {
     const v = exp.el;
     if (!v || !exp.ready || v.paused || !wanted(exp)) continue;
     if (v.requestVideoFrameCallback && !exp.fresh) continue;
-    if (press.upload_video(exp.slot, v)) exp.fresh = false;
+    const done = directVideoCopy
+      ? press.upload_video(exp.slot, v)
+      : ((c) => !!c && press.upload_canvas(exp.slot, c))(frameCanvas(exp));
+    if (done) exp.fresh = false;
   }
 }
 
@@ -268,7 +313,22 @@ async function luminance(url) {
 async function load(variant, canvas) {
   const mod = await import(`/home/pkg/home_${variant}.js?v=${V}`);
   await mod.default({ module_or_path: `/home/pkg/home_${variant}_bg.wasm?v=${V}` });
-  return mod.start(canvas);
+  return guard(await mod.start(canvas));
+}
+
+// If any renderer call throws, the wasm object is left borrowed and every
+// later call would fail ("recursive use of an object"), so stop rendering
+// and fall back to the static images instead.
+function guard(p) {
+  return new Proxy(p, {
+    get(target, key) {
+      const val = Reflect.get(target, key);
+      if (typeof val !== 'function') return val;
+      return (...args) => {
+        try { return val.apply(target, args); } catch (e) { console.error('[home] renderer error', e); goStatic(e); return undefined; }
+      };
+    },
+  });
 }
 
 function freshCanvas(old) {
@@ -283,7 +343,10 @@ async function pickRenderer() {
   sizeCanvas(canvas, 4096);
   if (!params.has('gl') && navigator.gpu) {
     try {
-      if (await navigator.gpu.requestAdapter()) {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (adapter) {
+        directVideoCopy = await probeVideoCopy(adapter);
+        log('video copy:', directVideoCopy ? 'direct' : 'via canvas');
         const p = await load('gpu', canvas);
         log('renderer: webgpu', p.backend());
         return { p, canvas, maxDim: 4096 };
@@ -293,6 +356,7 @@ async function pickRenderer() {
       canvas = freshCanvas(canvas);
     }
   }
+  directVideoCopy = true; // WebGL2 uploads a <video> directly everywhere
   const probe = document.createElement('canvas').getContext('webgl2');
   if (!probe) throw new Error('no webgl2');
   probe.getExtension('WEBGL_lose_context')?.loseContext();
@@ -327,10 +391,14 @@ function layout(canvas, maxDim) {
 function goStatic(why) {
   log('static:', why);
   root.classList.remove('gl-ready');
+  root.classList.add('static');
   press = null;
   videoActive = false;
   syncVideos();
 }
+
+// A slot that never gets a source: the renderer samples white there.
+const BLANK_SLOT = 255;
 
 async function main() {
   if (params.has('static') || navigator.connection?.saveData) return goStatic('requested');
@@ -341,18 +409,22 @@ async function main() {
     return goStatic(e);
   }
 
-  // Featured images first, the rest when idle.
+  // Initial load: both panels start on a blank (white) source, which prints
+  // as nothing in either theme, so the page first looks empty. Each panel
+  // then cross-fades in from blank as soon as its own image is ready, with
+  // the same cross-fade the carousel uses. Only on this first load.
   const upload = async (exp) => {
     try {
       const { w, h, luma } = await luminance(exp.img);
       press?.add_source(exp.slot, w, h, luma, exp.focus[0], exp.focus[1]);
     } catch (e) { log('image', exp.slug, e); }
   };
-  await Promise.all(showing.map(upload));
-  if (!press) return;
   press.set_dark(isDark());
   press.set_halftone(0, soloHalftone);
-  showing.forEach((exp, i) => press.show(i, exp.slot, true));
+  showing.forEach((_, i) => press.show(i, BLANK_SLOT, true));
+  showing.forEach((exp, i) => upload(exp).then(() => {
+    if (press && showing[i] === exp) press.show(i, exp.slot, reducedMotion.matches);
+  }));
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
   idle(() => experiments.filter((e) => !showing.includes(e)).forEach(upload));
 

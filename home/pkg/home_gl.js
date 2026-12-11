@@ -112,10 +112,23 @@ export class Press {
         wasm.press_show(this.__wbg_ptr, panel, slot, instant);
     }
     /**
-     * Copy the current frame of `video` into `slot`, replacing the slot's
-     * still image on first use. The clips are greyscale, so the shaders'
-     * `.r` read is the luminance, as with the R8 stills. Keeps the slot's
-     * focus point. Returns false if the video has no frame yet.
+     * Copy a video frame, already drawn into `canvas`, into `slot`,
+     * replacing the slot's still image on first use. (Firefox's WebGPU
+     * doesn't accept a <video> as a copy source; every implementation, and
+     * the WebGL2 path, accepts a canvas.) The clips are greyscale, so the
+     * shaders' `.r` read is the luminance, as with the R8 stills. Keeps the
+     * slot's focus point.
+     * @param {number} slot
+     * @param {HTMLCanvasElement} canvas
+     * @returns {boolean}
+     */
+    upload_canvas(slot, canvas) {
+        const ret = wasm.press_upload_canvas(this.__wbg_ptr, slot, canvas);
+        return ret !== 0;
+    }
+    /**
+     * Copy the current frame of `video` into `slot` directly (browsers that
+     * accept a <video> copy source). Returns false if it has no frame yet.
      * @param {number} slot
      * @param {HTMLVideoElement} video
      * @returns {boolean}

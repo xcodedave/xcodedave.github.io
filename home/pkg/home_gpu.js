@@ -112,10 +112,23 @@ export class Press {
         wasm.press_show(this.__wbg_ptr, panel, slot, instant);
     }
     /**
-     * Copy the current frame of `video` into `slot`, replacing the slot's
-     * still image on first use. The clips are greyscale, so the shaders'
-     * `.r` read is the luminance, as with the R8 stills. Keeps the slot's
-     * focus point. Returns false if the video has no frame yet.
+     * Copy a video frame, already drawn into `canvas`, into `slot`,
+     * replacing the slot's still image on first use. (Firefox's WebGPU
+     * doesn't accept a <video> as a copy source; every implementation, and
+     * the WebGL2 path, accepts a canvas.) The clips are greyscale, so the
+     * shaders' `.r` read is the luminance, as with the R8 stills. Keeps the
+     * slot's focus point.
+     * @param {number} slot
+     * @param {HTMLCanvasElement} canvas
+     * @returns {boolean}
+     */
+    upload_canvas(slot, canvas) {
+        const ret = wasm.press_upload_canvas(this.__wbg_ptr, slot, canvas);
+        return ret !== 0;
+    }
+    /**
+     * Copy the current frame of `video` into `slot` directly (browsers that
+     * accept a <video> copy source). Returns false if it has no frame yet.
      * @param {number} slot
      * @param {HTMLVideoElement} video
      * @returns {boolean}
@@ -970,7 +983,7 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUUncapturedErrorEvent")], shim_idx: 47, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__13);
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__14);
             return ret;
         },
         __wbindgen_generic_0000000000000004: function(arg0) {
@@ -1007,8 +1020,8 @@ function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bin
     wasm.wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true_(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__13(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__13(arg0, arg1, arg2);
+function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__14(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__14(arg0, arg1, arg2);
 }
 
 function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue__core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_3772d34b2773f059___JsError___true_(arg0, arg1, arg2) {

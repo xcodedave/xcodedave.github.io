@@ -170,6 +170,10 @@ a { color: inherit; }
 .plate img { filter: grayscale(1) contrast(1.3); mix-blend-mode: var(--blend); }
 html.dark .plate img { filter: grayscale(1) contrast(1.3) invert(1); }
 
+/* With JS the fallback images stay hidden (the page starts empty and the
+   renderer fades the panels in); they appear only if it falls back to
+   static. Without JS they show as normal. */
+html.js:not(.static) .plate img,
 html.gl-ready .plate img { opacity: 0; }
 
 .caption {
