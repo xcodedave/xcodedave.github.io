@@ -40,6 +40,7 @@ html.dark {
 html { background: var(--paper); }
 
 body {
+  position: relative;
   margin: 0;
   min-height: 100vh;
   color: var(--ink);
@@ -235,19 +236,37 @@ html.gl-ready .plate img { opacity: 0; }
 }
 
 
-/* ── Small screens: stack ─────────────────────────────────────────────── */
+/* ── Small screens: one column ────────────────────────────────────────── */
 
 @media (max-width: 760px) {
-  .masthead { flex-direction: column; gap: 14px; }
-  .hero, .lower { grid-template-columns: minmax(0, 1fr); }
-  .panel--glyph .plate { aspect-ratio: 1; }
-  .aside { align-items: flex-start; text-align: left; }
+  .page { padding: 60px 20px 72px; }
+
+  /* Wordmark spans the column; the nav spreads under it. */
+  .masthead { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 28px; }
+  .wordmark { font-size: calc((100vw - 40px) / 5.55); line-height: 0.82; }
+  .masthead ol { justify-content: space-between; gap: 0; font-size: 13px; }
+
+  /* Portrait glyph plate, landscape halftone plate, as in the mock. */
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .panel--glyph .plate { aspect-ratio: 4 / 5; }
+  .panel--halftone .plate { aspect-ratio: 4 / 3; }
+
+  /* The description belongs to the halftone plate just above it; the index
+     follows as a ruled list with full-height touch targets. */
+  .lower { grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 10px; }
+  .aside { order: -1; align-items: flex-start; text-align: left; }
+  .blurb { min-height: 0; max-width: none; }
+  .index { font-size: 15px; border-top: 1px solid var(--faint); }
+  .index li { border-bottom: 1px solid var(--faint); }
+  .index a { padding: 11px 0; }
+  .index a[aria-current="true"] .n::before { content: none; }
+  .index a[aria-current="true"] .n { color: var(--ink); }
 }
 
 /* ── Archive link + film grain ────────────────────────────────────────── */
 
 .archive-link {
-  position: fixed;
+  position: absolute;
   right: 12px;
   bottom: 10px;
   z-index: 3;
@@ -288,7 +307,7 @@ html.gl-ready .plate img { opacity: 0; }
 /* ── Light/dark toggle ────────────────────────────────────────────────── */
 
 .theme-toggle {
-  position: fixed;
+  position: absolute;
   top: 12px;
   right: 12px;
   z-index: 3;
