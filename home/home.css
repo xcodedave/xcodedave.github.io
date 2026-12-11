@@ -263,6 +263,12 @@ html.gl-ready .plate img { opacity: 0; }
   .index a[aria-current="true"] .n { color: var(--ink); }
 }
 
+/* Portrait phones: only the glyph figure, to keep the page short. The
+   description and index then follow the glyph panel (home.js). */
+@media (max-width: 760px) and (orientation: portrait) {
+  .panel--halftone { display: none; }
+}
+
 /* ── Archive link + film grain ────────────────────────────────────────── */
 
 .archive-link {

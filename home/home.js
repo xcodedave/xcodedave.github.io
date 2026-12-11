@@ -5,7 +5,7 @@
 //   /?static     no GPU rendering
 //   /?debug      log renderer decisions to the console
 
-const V = 8; // cache-buster for the wasm/js imports; bump on deploy
+const V = 9; // cache-buster for the wasm/js imports; bump on deploy
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const log = (...a) => { if (debug) console.log('[home]', ...a); };
@@ -33,6 +33,18 @@ const bySlug = Object.fromEntries(experiments.map((e) => [e.slug, e]));
 const showing = panels.map((p) => bySlug[p.dataset.slug]);
 let press = null;
 
+// Narrow portrait screens show only the glyph figure (see home.css), so the
+// description, index highlight and carousel follow panel 0 there; otherwise
+// they follow the halftone panel.
+const solo = matchMedia('(max-width: 760px) and (orientation: portrait)');
+const featured = () => (solo.matches ? 0 : 1);
+
+function syncFeatured() {
+  const exp = showing[featured()];
+  blurb.innerHTML = exp.descHTML;
+  rows.forEach((r) => r.setAttribute('aria-current', String(r.dataset.slug === exp.slug)));
+}
+
 function setPanel(i, exp, instant = false) {
   if (!exp || showing[i] === exp) return;
   showing[i] = exp;
@@ -44,25 +56,23 @@ function setPanel(i, exp, instant = false) {
   const img = p.querySelector('img');
   img.src = exp.img;
   img.alt = `${exp.title}, rendered as ${i === 0 ? 'CP437 characters' : 'a halftone print'}`;
-  if (i === 1) {
-    blurb.innerHTML = exp.descHTML;
-    rows.forEach((r) => r.setAttribute('aria-current', String(r.dataset.slug === exp.slug)));
-  }
+  if (i === featured()) syncFeatured();
   press?.show(i, exp.slot, instant || reducedMotion.matches);
 }
 
-// Hover/focus an index row → it takes over the halftone panel.
+// Hover/focus an index row → it takes over the featured panel.
 for (const r of rows) {
-  const go = () => setPanel(1, bySlug[r.dataset.slug]);
+  const go = () => setPanel(featured(), bySlug[r.dataset.slug]);
   r.addEventListener('mouseenter', go);
   r.addEventListener('focus', go);
 }
-rows.forEach((r) => r.setAttribute('aria-current', String(r.dataset.slug === showing[1].slug)));
+syncFeatured();
+solo.addEventListener('change', syncFeatured);
 
-// Carousel: each panel cross-fades to its next experiment every 5 s (wrapping
-// round); the two panels are staggered by 2.5 s and never show the same
-// experiment. A panel holds still only while a mouse rests on it, so it can
-// be clicked; touches and the index list don't pause anything.
+// Carousel: each visible panel cross-fades to its next experiment every 5 s
+// (wrapping round); the two panels are staggered by 2.5 s and never show the
+// same experiment. A panel holds still only while a mouse rests on it, so it
+// can be clicked; touches and the index list don't pause anything.
 const ROTATE_MS = 5000;
 const held = [false, false];
 panels.forEach((p, i) => {
@@ -73,7 +83,8 @@ let turn = 0;
 setInterval(() => {
   const i = turn++ % 2;
   if (held[i] || document.hidden || reducedMotion.matches) return;
-  const other = showing[1 - i];
+  if (i === 1 && solo.matches) return; // halftone hidden
+  const other = solo.matches ? null : showing[1 - i];
   const cur = experiments.indexOf(showing[i]);
   for (let k = 1; k <= experiments.length; k++) {
     const next = experiments[(cur + k) % experiments.length];
