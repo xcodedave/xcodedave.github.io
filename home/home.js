@@ -5,7 +5,7 @@
 //   /?static     no GPU rendering
 //   /?debug      log renderer decisions to the console
 
-const V = 5; // cache-buster for the wasm/js imports; bump on deploy
+const V = 7; // cache-buster for the wasm/js imports; bump on deploy
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const log = (...a) => { if (debug) console.log('[home]', ...a); };
@@ -80,6 +80,19 @@ setInterval(() => {
     if (next !== other) { setPanel(i, next); break; }
   }
 }, ROTATE_MS / 2);
+
+// Light/dark toggle. The CSS swaps the page palette and blend mode (multiply
+// ↔ screen); the renderer swaps to the reversed shader palette.
+const toggle = document.querySelector('.theme-toggle');
+const isDark = () => root.classList.contains('dark');
+toggle.setAttribute('aria-pressed', String(isDark()));
+toggle.addEventListener('click', () => {
+  const dark = !isDark();
+  root.classList.toggle('dark', dark);
+  toggle.setAttribute('aria-pressed', String(dark));
+  try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+  press?.set_dark(dark);
+});
 
 // ── GPU renderer ──────────────────────────────────────────────────────────
 
@@ -178,6 +191,7 @@ async function main() {
   };
   await Promise.all(showing.map(upload));
   if (!press) return;
+  press.set_dark(isDark());
   showing.forEach((exp, i) => press.show(i, exp.slot, true));
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
   idle(() => experiments.filter((e) => !showing.includes(e)).forEach(upload));

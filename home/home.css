@@ -1,16 +1,38 @@
 :root {
+  /* Light theme: ink multiplied onto cream paper. Text and the shader canvas
+     use mix-blend-mode: var(--blend), so the colours below are multiply
+     factors chosen to read as #2b2a28 / #5d5a54 / #353432 / #8a877f on the
+     #cbc8c1 paper, and nothing can lighten the paper. */
   --paper: #cbc8c1;
-  /* Text is multiplied onto the paper (see below), so these are multiply
-     factors chosen to read as #2b2a28 / #5d5a54 on the #cbc8c1 paper. */
+  --blend: multiply;
   --ink: #363635;
   --ink-soft: #75736f;
-  --glyph-ink: #2e2e2e;
+  --wordmark: #434242;
+  --faint: #adaca8;
+  --grain-opacity: 0.07;
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --serif: "Iowan Old Style", "Charter", "Bitstream Charter", "Palatino Linotype", Georgia, serif;
   /* Paper: static, soft fibre texture. */
   --paper-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.1 .62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='.32'/%3E%3C/svg%3E");
-  /* Grain: very fine, high-frequency; animated by .grain below. */
   --grain-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+/* Dark theme: the palette reversed. The page is the ink colour, and
+   everything is screened onto it (the inverse of multiply: nothing can
+   darken the page). The factors read as the cream #cbc8c1, then #999895 /
+   #c1beb7 / #6c6b6a, on the #2b2a28 page. The shaders swap to the matching
+   reversed palette (press.set_dark). */
+html.dark {
+  --paper: #2b2a28;
+  --blend: screen;
+  --ink: #c0bdb5;
+  --ink-soft: #848481;
+  --wordmark: #b4b1aa;
+  --faint: #4e4e4e;
+  --grain-opacity: 0.05;
+  --paper-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -1.1 .62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='.13'/%3E%3C/svg%3E");
+  --grain-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -2.2 1.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -35,8 +57,9 @@ a { color: inherit; }
 .masthead,
 .lower,
 .caption,
-.archive-link {
-  mix-blend-mode: multiply;
+.archive-link,
+.theme-toggle {
+  mix-blend-mode: var(--blend);
 }
 
 .page {
@@ -63,7 +86,7 @@ a { color: inherit; }
   line-height: 0.9;
   letter-spacing: -0.035em;
   text-decoration: none;
-  color: #434242; /* × paper ≈ #353432 */
+  color: var(--wordmark);
 }
 
 .masthead ol {
@@ -106,9 +129,9 @@ a { color: inherit; }
   height: 100%;
   pointer-events: none;
   z-index: 1;
-  /* Print on the paper: multiply, so the panels only ever darken it and the
-     paper texture shows through the ink. */
-  mix-blend-mode: multiply;
+  /* Print on the paper (multiply; screen in the dark theme), so the panels
+     never work against the paper and its texture shows through the ink. */
+  mix-blend-mode: var(--blend);
 }
 
 .panel {
@@ -139,7 +162,8 @@ a { color: inherit; }
 }
 
 /* Static fallback (no WebGPU/WebGL2, or ?static): still print-like. */
-.plate img { filter: grayscale(1) contrast(1.3); mix-blend-mode: multiply; }
+.plate img { filter: grayscale(1) contrast(1.3); mix-blend-mode: var(--blend); }
+html.dark .plate img { filter: grayscale(1) contrast(1.3) invert(1); }
 
 html.gl-ready .plate img { opacity: 0; }
 
@@ -229,7 +253,7 @@ html.gl-ready .plate img { opacity: 0; }
   z-index: 3;
   font-size: 0.65rem;
   letter-spacing: 0.04em;
-  color: #adaca8; /* × paper ≈ #8a877f */
+  color: var(--faint);
   text-decoration: none;
 }
 
@@ -241,7 +265,7 @@ html.gl-ready .plate img { opacity: 0; }
   z-index: 2;
   pointer-events: none;
   background-image: var(--grain-tex);
-  opacity: 0.07;
+  opacity: var(--grain-opacity);
   animation: grain 0.8s steps(1) infinite;
   will-change: transform;
 }
@@ -260,3 +284,29 @@ html.gl-ready .plate img { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .grain { animation: none; }
 }
+
+/* ── Light/dark toggle ────────────────────────────────────────────────── */
+
+.theme-toggle {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible { color: var(--ink); }
+.theme-toggle:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+.theme-toggle svg { width: 22px; height: 22px; }
+/* Rays only when the light is on. */
+html.dark .theme-toggle .rays { display: none; }

@@ -70,6 +70,14 @@ export class Press {
         return ret !== 0;
     }
     /**
+     * Switch between the light (multiply) and dark (screen, reversed)
+     * palettes. The page swaps the canvas's CSS blend mode to match.
+     * @param {boolean} dark
+     */
+    set_dark(dark) {
+        wasm.press_set_dark(this.__wbg_ptr, dark);
+    }
+    /**
      * Canvas backing size and panel rects (`[x, y, w, h]` per panel), all
      * in device px.
      * @param {number} canvas_w
@@ -928,7 +936,7 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUUncapturedErrorEvent")], shim_idx: 47, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__10);
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__11);
             return ret;
         },
         __wbindgen_generic_0000000000000004: function(arg0) {
@@ -965,8 +973,8 @@ function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bin
     wasm.wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true_(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__10(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__10(arg0, arg1, arg2);
+function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__11(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue______true__11(arg0, arg1, arg2);
 }
 
 function wasm_bindgen_3772d34b2773f059___convert__closures_____invoke___wasm_bindgen_3772d34b2773f059___JsValue__core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_3772d34b2773f059___JsError___true_(arg0, arg1, arg2) {

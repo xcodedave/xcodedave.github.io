@@ -70,6 +70,14 @@ export class Press {
         return ret !== 0;
     }
     /**
+     * Switch between the light (multiply) and dark (screen, reversed)
+     * palettes. The page swaps the canvas's CSS blend mode to match.
+     * @param {boolean} dark
+     */
+    set_dark(dark) {
+        wasm.press_set_dark(this.__wbg_ptr, dark);
+    }
+    /**
      * Canvas backing size and panel rects (`[x, y, w, h]` per panel), all
      * in device px.
      * @param {number} canvas_w
