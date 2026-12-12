@@ -5,7 +5,7 @@
 //   /?static     no GPU rendering
 //   /?debug      log renderer decisions to the console
 
-const V = 26; // cache-buster for the wasm/js imports; bump on deploy
+const V = 27; // cache-buster for the wasm/js imports; bump on deploy
 const CLIPS_V = 2; // bump when the video clips change (their cache key)
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
