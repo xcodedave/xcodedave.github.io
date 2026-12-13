@@ -38,9 +38,9 @@
     display: flex; align-items: center; justify-content: center;
     border: 1px solid var(--fg); border-radius: 50%;
     background: var(--bg); color: var(--fg);
-    cursor: pointer; opacity: 0.75; transition: opacity 0.2s;
+    cursor: pointer; transition: transform 0.2s ease;
   }
-  #theme:hover, #theme:focus-visible { opacity: 1; outline: none; }
+  #theme:hover, #theme:focus-visible { transform: scale(1.1); outline: none; }
   #theme svg { width: 18px; height: 18px; }
   #theme .fill { fill: currentColor; stroke: none; }
   #theme .ray { fill: none; stroke: currentColor; stroke-width: 1.89; stroke-linecap: round; }
@@ -269,7 +269,7 @@
 </script>
 <script type="module">
 // Versioned URLs so browsers fetch new builds (as /flight/ does). scripts/publish-site.sh stamps V.
-const V = '202612132248';
+const V = '202612132252';
 const { default: init, Engine, build_id } = await import(`./pkg/mosque_ascii.js?v=${V}`);
 
 async function run() {
