@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sema</title>
+<style>
+  /* Same text setup as forlorn (xcodedave.github.io/forlorn): Courier New, 11px, line-height 1. */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  /* Themes (user, 2026-12-13): dark is the original look; light is its opposite (except the rain). */
+  :root { --bg: #0a0a0a; --fg: #b0d0b0; --hi: #ffffff; --rain: #b0d0b0; }
+  body.light { --bg: #f3f1ec; --fg: #2f3b2f; --hi: #000000; --rain: #2f3b2f; } /* rain: dark lines colour (user) */
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+  body { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body.dragging { cursor: grabbing; }
+  #display {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 11px;
+    line-height: 1.0;
+    letter-spacing: 0px;
+    color: var(--fg);
+    white-space: pre;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  /* Birds and quotes: pure white in dark mode, solid black in light mode. Rain keeps its own colour. */
+  #display .w { color: var(--hi); }
+  #display .r { color: var(--rain); }
+  /* Light mode: everything but the sky in bold, rain included; F toggles it (user, 2026-12-13). */
+  body.light.bold #display { font-weight: bold; }
+  body.light.bold #display .s { font-weight: normal; }
+  /* Light/dark toggle: a solid circle in the background colour (so the scene doesn't show behind it) holding an
+     outline sun (in dark mode) or crescent (in light mode). */
+  #theme {
+    position: fixed; top: 14px; right: 14px; z-index: 10;
+    width: 34px; height: 34px; padding: 0; margin: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--fg); border-radius: 50%;
+    background: var(--bg); color: var(--fg);
+    cursor: pointer; opacity: 0.75; transition: opacity 0.2s;
+  }
+  #theme:hover, #theme:focus-visible { opacity: 1; outline: none; }
+  #theme svg { width: 18px; height: 18px; }
+  #theme .fill { fill: currentColor; stroke: none; }
+  #theme .ray { fill: none; stroke: currentColor; stroke-width: 1.89; stroke-linecap: round; }
+  #theme .moon { display: none; }
+  /* Info readout (key I): rows, columns, font size, field of view, window size. */
+  #info {
+    position: fixed; top: 14px; left: 14px; z-index: 10; display: none;
+    font: 12px/1.35 "Courier New", Courier, monospace; white-space: pre;
+    color: var(--fg); background: var(--bg); padding: 6px 9px; border-radius: 6px;
+  }
+  body.show-info #info { display: block; }
+  /* "Begin?" (user, 2026-12-13): the scene waits, frozen, until the first click or tap anywhere. The prompt itself
+     is drawn by the engine in the ASCII grid, where the quotes appear; this is an invisible click-catcher. */
+  #begin {
+    position: fixed; inset: 0; z-index: 20; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  body.begun #begin { display: none; }
+  body.light #theme .sun { display: none; }
+  body.light #theme .moon { display: block; }
+</style>
+</head>
+<body>
+<pre id="display"></pre>
+<div id="info" aria-live="polite"></div>
+<div id="begin" role="button" tabindex="0" aria-label="Begin"></div>
+<button id="theme" type="button" aria-label="Switch to light mode" title="Light mode (D)">
+  <!-- Icons: filled sun (recreated from the user's reference) and a matching filled crescent. -->
+  <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+    <circle class="fill" cx="12" cy="12" r="4.82"/>
+    <path class="ray" d="M12.00 4.61L12.00 2.45M6.78 6.78L5.25 5.25M4.61 12.00L2.45 12.00M6.78 17.22L5.25 18.75M12.00 19.39L12.00 21.55M17.22 17.22L18.75 18.75M19.39 12.00L21.55 12.00M17.22 6.78L18.75 5.25"/>
+  </svg>
+  <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+    <path class="fill" d="M12 3.2a8.8 8.8 0 1 0 8.8 9.3a7 7 0 0 1 -8.8 -9.3z"/>
+  </svg>
+</button>
+
+<!-- Audio manager: Web Audio API wrapper with Mobile Safari / iPhone support -->
+<script>
+(function() {
+  var ctx = null;
+  var silentAudio = null;
+  var buffers = {};
+  var active = {};
+  var pending = []; // {id, url} queued before AudioContext exists
+
+  // iOS 17+ / Safari 16.4+: ignore mute switch
+  if ('audioSession' in navigator) {
+    navigator.audioSession.type = 'playback';
+  }
+
+  // Silent MP3 data URL — forces WebAudio onto the media channel on iOS,
+  // bypassing the mute switch on older devices
+  var SILENCE_MP3 = 'data:audio/mpeg;base64,//uQxAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAACAAACcQCAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA//////////////////////////////////////////////////////////////////8AAABhTEFNRTMuMTAwA8MAAAAAAAAAABQgJAUHQQAB9AAAAnGMHkkIAAAAAAAAAAAAAAAAAAAAAAAA//sQxAADgnABGiAAQBCqgCRMAAgEAH///////////////7+n/9FTuQsQH//////2NG0jWUGlio5gLQTOtIoeR2WX////X4s9Atb/JRVCbBUpeRUq//////////////////9RUi0f2jn/+xDECgPCjAEQAABN4AAANIAAAAQVTEFNRTMuMTAw';
+
+  function createCtx() {
+    if (ctx) return;
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // Auto-resume if context gets interrupted (e.g. phone call, tab switch)
+    ctx.onstatechange = function() {
+      if (ctx.state === 'interrupted' || ctx.state === 'suspended') {
+        ctx.resume().catch(function(){});
+      }
+    };
+  }
+
+  // Unlock audio on iOS — must be called from a user gesture
+  function unlockAudio() {
+    createCtx();
+
+    // Resume suspended context
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      ctx.resume().catch(function(){});
+    }
+
+    // Play a silent WebAudio buffer to warm up the hardware
+    try {
+      var b = ctx.createBuffer(1, 1, 22050);
+      var s = ctx.createBufferSource();
+      s.buffer = b;
+      s.connect(ctx.destination);
+      s.start(0);
+    } catch(e) {}
+
+    // Play looping silent HTML5 Audio to claim the media audio channel
+    if (!silentAudio) {
+      silentAudio = document.createElement('audio');
+      silentAudio.setAttribute('x-webkit-airplay', 'deny');
+      silentAudio.preload = 'auto';
+      silentAudio.loop = true;
+      silentAudio.src = SILENCE_MP3;
+      silentAudio.load();
+    }
+    silentAudio.play().catch(function(){});
+
+    // Process any sounds queued before context was ready
+    for (var i = 0; i < pending.length; i++) {
+      doLoad(pending[i].id, pending[i].url);
+    }
+    pending.length = 0;
+  }
+
+  // Trigger unlock on all gesture types (touch for mobile, key/click for desktop)
+  ['touchstart','touchend','mousedown','click','keydown'].forEach(function(e) {
+    document.addEventListener(e, unlockAudio, {passive: true, capture: true});
+  });
+
+  // Re-activate audio when returning from background / tab switch
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible' && silentAudio) {
+      silentAudio.play().catch(function(){});
+      if (ctx && ctx.state !== 'running') {
+        ctx.resume().catch(function(){});
+      }
+    }
+  });
+
+  async function doLoad(id, url) {
+    try {
+      var resp = await fetch(url);
+      var data = await resp.arrayBuffer();
+      buffers[id] = await ctx.decodeAudioData(data);
+      console.log('audio loaded: ' + id);
+    } catch (e) {
+      console.warn('audio load failed: ' + id, e);
+    }
+  }
+
+  // --- Global functions called from WASM ---
+
+  window.audioLoad = function(id, url) {
+    if (ctx) { doLoad(id, url); }
+    else { pending.push({ id: id, url: url }); }
+  };
+
+  // Track pending retry intervals so they can be cancelled
+  var retries = {};
+
+  window.audioPlay = function(id, loops, volume, fadeIn, pitch) {
+    // Cancel any pending retry for this sound
+    if (retries[id]) { clearInterval(retries[id]); delete retries[id]; }
+
+    // If AudioContext or buffer isn't ready yet, retry until both are available
+    if (!ctx || !buffers[id]) {
+      retries[id] = setInterval(function() {
+        if (ctx && buffers[id]) {
+          clearInterval(retries[id]);
+          delete retries[id];
+          window.audioPlay(id, loops, volume, fadeIn, pitch);
+        }
+      }, 200);
+      return;
+    }
+    // Resume if needed (may happen after background/interrupt)
+    if (ctx.state !== 'running') {
+      ctx.resume().catch(function(){});
+    }
+
+    // Stop existing instance of this sound
+    if (active[id]) {
+      try { active[id].source.stop(); } catch (_) {}
+      delete active[id];
+    }
+
+    var source = ctx.createBufferSource();
+    source.buffer = buffers[id];
+    source.loop = (loops === -1);
+    source.playbackRate.value = pitch;
+
+    var gain = ctx.createGain();
+    if (fadeIn > 0) {
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + fadeIn);
+    } else {
+      gain.gain.value = volume;
+    }
+
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(0);
+
+    source.onended = function() { if (active[id] && active[id].source === source) delete active[id]; };
+    active[id] = { source: source, gain: gain, volume: volume };
+  };
+
+  window.audioStop = function(id, fadeOut) {
+    // Cancel any pending retry for this sound
+    if (retries[id]) { clearInterval(retries[id]); delete retries[id]; }
+
+    var s = active[id];
+    if (!s) return;
+    var stoppedSource = s.source; // capture reference for the timeout check
+    if (fadeOut > 0 && ctx) {
+      s.gain.gain.setValueAtTime(s.gain.gain.value, ctx.currentTime);
+      s.gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + fadeOut);
+      setTimeout(function() {
+        try { stoppedSource.stop(); } catch (_) {}
+        // Only delete from active if it's still the same source (not replaced by a new play)
+        if (active[id] && active[id].source === stoppedSource) {
+          delete active[id];
+        }
+      }, fadeOut * 1000 + 50);
+    } else {
+      try { s.source.stop(); } catch (_) {}
+      delete active[id];
+    }
+  };
+
+  window.audioSetVolume = function(id, volume, fadeSecs) {
+    var s = active[id];
+    if (!s || !ctx) return;
+    if (fadeSecs > 0) {
+      s.gain.gain.setValueAtTime(s.gain.gain.value, ctx.currentTime);
+      s.gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + fadeSecs);
+    } else {
+      s.gain.gain.value = volume;
+    }
+    s.volume = volume;
+  };
+
+  window.audioSetPitch = function(id, pitch) {
+    var s = active[id];
+    if (s) s.source.playbackRate.value = pitch;
+  };
+})();
+</script>
+<script type="module">
+// Versioned URLs so browsers fetch new builds (as /flight/ does). scripts/publish-site.sh stamps V.
+const V = '202612132248';
+const { default: init, Engine, build_id } = await import(`./pkg/mosque_ascii.js?v=${V}`);
+
+async function run() {
+  await init({ module_or_path: `./pkg/mosque_ascii_bg.wasm?v=${V}` });
+  console.log('build:', build_id());
+  const display = document.getElementById('display');
+
+  const isMobile = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  // Fixed rows (user, 2026-12-13): the number of text rows and the vertical field of view stay constant whatever
+  // the window size; the font size follows the window height (font = height / rows) and the columns, and with them
+  // the horizontal field of view, follow the width. +/- change the row count. Rows and field of view persist.
+  const DEFAULT_ROWS = 66;   // the user's preferred view: 66 rows at 35 deg vertical (1669x894 window, 13.5px)
+  const MIN_ROWS = 20, MAX_ROWS = 200;
+  const store = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } },
+                  set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
+  let targetRows = Math.min(MAX_ROWS, Math.max(MIN_ROWS, parseInt(store.get('mosque.rows')) || DEFAULT_ROWS));
+
+  // Courier New's cell size per pixel of font size, measured once with a large probe (as forlorn measures cells).
+  const probe = document.createElement('span');
+  probe.style.cssText = 'font-family:"Courier New",Courier,monospace;font-size:100px;line-height:1.0;' +
+                        'letter-spacing:0px;white-space:pre;position:absolute;visibility:hidden';
+  probe.textContent = 'X';
+  document.body.appendChild(probe);
+  const cellW = probe.getBoundingClientRect().width / 100;
+  const cellH = probe.getBoundingClientRect().height / 100;
+  document.body.removeChild(probe);
+
+  let charW = 0, charH = 0, fontPx = 0, cols = 0, rows = 0;
+  function measure() {
+    // A hair under height/rows so rounding never pushes the last row off screen.
+    fontPx = (window.innerHeight / targetRows) / cellH * 0.999;
+    display.style.fontSize = fontPx + 'px';
+    charW = fontPx * cellW;
+    charH = fontPx * cellH;
+  }
+  measure();
+  cols = Math.floor(window.innerWidth / charW);
+  rows = targetRows;
+  const engine = new Engine(cols, rows);
+  engine.set_cell_aspect(cellH / cellW); // true cell shape (Courier New is 0.6 em wide, rows are 1 em)
+  engine.set_seed(Math.floor(Math.random() * 4294967295)); // each visit shuffles the quotes differently
+  const savedFov = parseFloat(store.get('mosque.fov'));
+  if (savedFov) { engine.set_fov(savedFov); } else if (isMobile) { engine.set_fov(70); }
+
+  let begun = false;
+  function refit() {
+    measure();
+    const c = Math.floor(window.innerWidth / charW);
+    if (c !== cols || targetRows !== rows) { cols = c; rows = targetRows; engine.resize(cols, rows); }
+    if (!begun) display.innerHTML = engine.update(0); // keep the frozen frame fitted while waiting
+  }
+  window.addEventListener('resize', refit);
+  // Report the current setup in the console: `mosqueInfo()`.
+  window.mosqueInfo = () => ({ rows, cols, fontPx: +fontPx.toFixed(2), fovDeg: engine.adjust_fov(0),
+                               innerWidth, innerHeight, dpr: devicePixelRatio });
+  const infoEl = document.getElementById('info');
+  function showInfo() {
+    if (!document.body.classList.contains('show-info')) return;
+    const i = window.mosqueInfo();
+    infoEl.textContent = `rows   ${i.rows}\ncols   ${i.cols}\nfont   ${i.fontPx}px\nfov    ${i.fovDeg}\u00b0 vertical\n` +
+                         `window ${i.innerWidth}\u00d7${i.innerHeight} @${i.dpr}x`;
+  }
+  window.addEventListener('resize', showInfo);
+
+  // Light/dark: follow the browser setting (and its changes) until the user presses D.
+  const scheme = window.matchMedia('(prefers-color-scheme: light)');
+  let themeChosen = false;
+  const themeBtn = document.getElementById('theme');
+  document.body.classList.add('bold'); // light mode starts with the bold scene
+  const applyTheme = light => {
+    document.body.classList.toggle('light', light);
+    const label = light ? 'Switch to dark mode' : 'Switch to light mode';
+    themeBtn.setAttribute('aria-label', label);
+    themeBtn.title = (light ? 'Dark mode' : 'Light mode') + ' (D)';
+  };
+  const toggleTheme = () => { themeChosen = true; applyTheme(!document.body.classList.contains('light')); };
+  // The button's own pointer events must not reach the scene (orbit drag, startling birds).
+  for (const ev of ['pointerdown', 'pointerup', 'pointermove']) themeBtn.addEventListener(ev, e => e.stopPropagation());
+  themeBtn.addEventListener('click', e => { e.stopPropagation(); toggleTheme(); themeBtn.blur(); });
+  applyTheme(scheme.matches);
+  scheme.addEventListener('change', e => { if (!themeChosen) applyTheme(e.matches); });
+
+  document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey) return;
+    if (!begun) return; // everything waits for the first click
+    if (e.key === 'd' || e.key === 'D') {
+      toggleTheme();
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'i' || e.key === 'I') {
+      document.body.classList.toggle('show-info');
+      showInfo();
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'f' || e.key === 'F') {
+      document.body.classList.toggle('bold'); // bold scene in light mode (no effect in dark mode)
+      e.preventDefault();
+      return;
+    }
+    // The physical +/- keys (main row or keypad). With Shift: field of view. Without: resolution.
+    const plus = e.code === 'Equal' || e.code === 'NumpadAdd';
+    const minus = e.code === 'Minus' || e.code === 'NumpadSubtract';
+    if ((plus || minus) && e.shiftKey) {
+      const fov = engine.adjust_fov(plus ? 5 : -5);
+      store.set('mosque.fov', fov);
+      console.log(`fov ${fov} deg (vertical)`);
+      showInfo();
+      e.preventDefault();
+      return;
+    }
+    if (plus || minus) {
+      // + = more rows (smaller font), - = fewer (larger font); about 10 % per step.
+      const next = Math.round(targetRows * (plus ? 1.1 : 1 / 1.1));
+      targetRows = Math.min(MAX_ROWS, Math.max(MIN_ROWS, next === targetRows ? targetRows + (plus ? 1 : -1) : next));
+      store.set('mosque.rows', targetRows);
+      refit();
+      console.log(`rows ${rows}, cols ${cols}, font ${fontPx.toFixed(2)}px`);
+      showInfo();
+      e.preventDefault();
+      return;
+    }
+    engine.key_down(e.key);
+    e.preventDefault();
+  });
+  document.addEventListener('keyup', e => engine.key_up(e.key));
+
+  // Drag to orbit (pauses the automatic orbit; the view coasts with momentum on release, eases back
+  // after a rest and the orbit resumes). Pointer events cover mouse, pen and touch.
+  let dragId = null;
+  let downX = 0, downY = 0, downT = 0;
+  document.addEventListener('pointerdown', e => {
+    if (dragId !== null) return;
+    dragId = e.pointerId;
+    downX = e.clientX; downY = e.clientY; downT = performance.now();
+    document.body.setPointerCapture?.(e.pointerId);
+    document.body.classList.add('dragging');
+    engine.pointer_down(e.clientX, e.clientY);
+    e.preventDefault();
+  });
+  document.addEventListener('pointermove', e => {
+    if (e.pointerId !== dragId) return;
+    engine.pointer_move(e.clientX, e.clientY, window.innerHeight);
+  });
+  const end = e => {
+    if (e.pointerId !== dragId) return;
+    dragId = null;
+    document.body.classList.remove('dragging');
+    engine.pointer_up();
+    // A click (barely moved, short press) on a perched bird startles it and its neighbours.
+    const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+    if (e.type === 'pointerup' && moved < 6 && performance.now() - downT < 500) {
+      const n = engine.click(Math.floor(e.clientX / charW), Math.floor(e.clientY / charH));
+      if (n) console.log(`startled ${n} birds`);
+    }
+  };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  window.addEventListener('blur', () => { if (dragId !== null) { dragId = null; engine.pointer_up(); } });
+
+  // Wheel / trackpad: dolly. deltaMode 1 = lines, 0 = pixels. Positive deltaY scrolls down = move out.
+  window.addEventListener('wheel', e => {
+    if (e.deltaMode === 1) engine.scroll(-e.deltaY, 0); else engine.scroll(0, -e.deltaY);
+    e.preventDefault();
+  }, { passive: false });
+
+  // Begin: one still frame behind "Begin?"; the first click or tap anywhere hides it and starts everything (that
+  // click also unlocks audio). Its pointer events stop here so it neither drags the orbit nor startles a bird.
+  const beginEl = document.getElementById('begin');
+  engine.set_prompt('Begin?'); // drawn in the quotes' place and style
+  display.innerHTML = engine.update(0);
+  let last = 0;
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    display.innerHTML = engine.update(dt); // HTML: bird glyphs are wrapped in <span class="w">
+    requestAnimationFrame(frame);
+  }
+  const begin = e => {
+    if (begun) return;
+    e.stopPropagation();
+    e.preventDefault();
+    begun = true;
+    engine.set_prompt('');
+    document.body.classList.add('begun');
+    last = performance.now();
+    requestAnimationFrame(frame);
+  };
+  for (const ev of ['pointerdown', 'pointermove']) beginEl.addEventListener(ev, e => e.stopPropagation());
+  beginEl.addEventListener('pointerup', begin);
+  beginEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') begin(e); });
+}
+run();
+</script>
+</body>
+</html>
