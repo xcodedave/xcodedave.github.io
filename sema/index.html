@@ -288,7 +288,7 @@
 </script>
 <script type="module">
 // Versioned URLs so browsers fetch new builds (as /flight/ does). scripts/publish-site.sh stamps V.
-const V = '202612141921';
+const V = '202612142024';
 const { default: init, Engine, build_id } = await import(`./pkg/mosque_ascii.js?v=${V}`);
 
 async function run() {
@@ -583,10 +583,10 @@ async function run() {
     e.preventDefault();
   }, { passive: false });
 
-  // Begin: one still frame behind "Begin?"; the first click or tap anywhere hides it and starts everything (that
+  // Begin: "Begin?" on a field of dots that hides the scene; the first click or tap anywhere hides it and starts everything (that
   // click also unlocks audio). Its pointer events stop here so it neither drags the orbit nor startles a bird.
   const beginEl = document.getElementById('begin');
-  engine.set_prompt(turkish ? 'Başlayalım mı?' : 'Begin?'); // drawn in the quotes' place and style
+  engine.set_prompt(turkish ? 'Başlayalım mı?' : 'Begin?'); // centred on a field of dots, drawn by the engine
   display.innerHTML = engine.update(0);
   let last = 0;
   function frame(now) {
