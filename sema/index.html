@@ -269,7 +269,7 @@
 </script>
 <script type="module">
 // Versioned URLs so browsers fetch new builds (as /flight/ does). scripts/publish-site.sh stamps V.
-const V = '202612141808';
+const V = '202612141850';
 const { default: init, Engine, build_id } = await import(`./pkg/mosque_ascii.js?v=${V}`);
 
 async function run() {
@@ -415,7 +415,26 @@ async function run() {
   // after a rest and the orbit resumes). Pointer events cover mouse, pen and touch.
   let dragId = null;
   let downX = 0, downY = 0, downT = 0;
+  // Pinch (user, 2026-12-14): two fingers change the field of view so the scene stays under them. The angle between
+  // the fingers' projections on the view plane is held: tan(fov/2) * separation is constant, so spreading the
+  // fingers narrows the view (zoom in) and pinching them together widens it.
+  const fingers = new Map(); // pointerId -> [x, y], touch/pen only
+  let pinch = null, multi = false; // multi: this gesture had two fingers, so its pointerups are not taps
+  const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
   document.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse') {
+      if (fingers.size === 0) multi = false;
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fingers.size === 2 && begun) {
+        if (dragId !== null) { dragId = null; document.body.classList.remove('dragging'); engine.pointer_up(); }
+        multi = true;
+        const d0 = spread();
+        if (d0 > 10) pinch = { d0, t0: Math.tan(engine.fov_deg() * Math.PI / 360) };
+        e.preventDefault();
+        return;
+      }
+      if (fingers.size > 2) return;
+    }
     if (dragId !== null) return;
     dragId = e.pointerId;
     downX = e.clientX; downY = e.clientY; downT = performance.now();
@@ -425,6 +444,11 @@ async function run() {
     e.preventDefault();
   });
   document.addEventListener('pointermove', e => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && fingers.size >= 2) {
+      engine.set_fov(Math.atan(pinch.t0 * pinch.d0 / Math.max(spread(), 1)) * 360 / Math.PI); // clamps 25..90
+      return;
+    }
     if (e.pointerId !== dragId) return;
     engine.pointer_move(e.clientX, e.clientY, window.innerHeight);
   });
@@ -440,15 +464,26 @@ async function run() {
       if (n) console.log(`startled ${n} birds`);
     }
   };
+  const lift = e => {
+    if (!fingers.delete(e.pointerId)) return;
+    if (pinch && fingers.size < 2) {
+      pinch = null;
+      store.set('mosque.fov', Math.round(engine.fov_deg() * 10) / 10); // remembered like Shift +/-
+    }
+  };
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
+  document.addEventListener('pointerup', lift);
+  document.addEventListener('pointercancel', lift);
+  // Safari's own pinch gesture would zoom the page; the scene handles pinches itself.
+  document.addEventListener('gesturestart', e => e.preventDefault());
 
   // Phone tilt (user, 2026-12-14): a quick double tap switches it on, another switches it off. The attitude at
   // switch-on is the zero, so nothing moves until the phone does. Tipping the top of the screen down raises the
   // camera to look down onto the mosque, tipping it up lowers it; left/right tilt swings the orbit, more weakly
   // (gains in src/camera.rs). Readings are averaged over a rolling window. If the phone sends no orientation
   // readings (no accelerometer/gyro, or permission refused) tilt stays off.
-  const TILT_WINDOW_MS = 250, TILT_PROBE_MS = 1000, DOUBLE_TAP_MS = 300, DOUBLE_TAP_PX = 40;
+  const TILT_WINDOW_MS = 100, TILT_PROBE_MS = 1000, DOUBLE_TAP_MS = 300, DOUBLE_TAP_PX = 40;
   let tiltOn = false, tiltStarting = false, tiltZero = null, tiltSamples = [], tiltProbe = 0;
   let lastTap = { t: -1e9, x: 0, y: 0 };
   // Screen-frame attitude from the fused orientation: world up expressed in device axes is
@@ -504,6 +539,7 @@ async function run() {
   window.addEventListener('orientationchange', rezero);
   document.addEventListener('pointerup', e => {
     if (!begun || e.pointerType === 'mouse') return;
+    if (multi) { lastTap.t = -1e9; return; } // a pinch, not a tap
     const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
     if (moved >= 6 || performance.now() - downT >= 500) { lastTap.t = -1e9; return; } // a drag, not a tap
     const now = performance.now();

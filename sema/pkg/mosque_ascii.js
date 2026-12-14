@@ -33,6 +33,14 @@ export class Engine {
         return ret >>> 0;
     }
     /**
+     * The vertical field of view in degrees (unrounded; the page's pinch works from it).
+     * @returns {number}
+     */
+    fov_deg() {
+        const ret = wasm.engine_fov_deg(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * @param {string} key
      */
     key_down(key) {
