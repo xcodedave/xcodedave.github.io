@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -269,7 +269,7 @@
 </script>
 <script type="module">
 // Versioned URLs so browsers fetch new builds (as /flight/ does). scripts/publish-site.sh stamps V.
-const V = '202612141850';
+const V = '202612141913';
 const { default: init, Engine, build_id } = await import(`./pkg/mosque_ascii.js?v=${V}`);
 
 async function run() {
@@ -309,6 +309,12 @@ async function run() {
   rows = targetRows;
   const engine = new Engine(cols, rows);
   engine.set_cell_aspect(cellH / cellW); // true cell shape (Courier New is 0.6 em wide, rows are 1 em)
+  // Quote language (user, 2026-12-14): Turkish quotes when the browser's preferred language is Turkish, English
+  // otherwise. ?lang=tr or ?lang=en in the address overrides it (for checking on another machine).
+  const lang = new URLSearchParams(location.search).get('lang') || (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+  const turkish = /^tr(-|_|$)/i.test(lang);
+  document.documentElement.lang = turkish ? 'tr' : 'en';
+  engine.set_language(lang);
   engine.set_seed(Math.floor(Math.random() * 4294967295)); // each visit shuffles the quotes differently
   const savedFov = parseFloat(store.get('mosque.fov'));
   // 35 deg vertical on every device, touch included (user, 2026-12-14); the engine's default.
@@ -561,7 +567,7 @@ async function run() {
   // Begin: one still frame behind "Begin?"; the first click or tap anywhere hides it and starts everything (that
   // click also unlocks audio). Its pointer events stop here so it neither drags the orbit nor startles a bird.
   const beginEl = document.getElementById('begin');
-  engine.set_prompt('Begin?'); // drawn in the quotes' place and style
+  engine.set_prompt(turkish ? 'Başlayalım mı?' : 'Begin?'); // drawn in the quotes' place and style
   display.innerHTML = engine.update(0);
   let last = 0;
   function frame(now) {

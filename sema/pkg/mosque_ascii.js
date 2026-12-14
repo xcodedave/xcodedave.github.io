@@ -126,6 +126,16 @@ export class Engine {
         wasm.engine_set_fov(this.__wbg_ptr, degrees);
     }
     /**
+     * Chooses the quote language from the browser's language tag: Turkish quotes for "tr"/"tr-*", English
+     * otherwise (user, 2026-12-14). Call before `set_seed`.
+     * @param {string} lang
+     */
+    set_language(lang) {
+        const ptr0 = passStringToWasm0(lang, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.engine_set_language(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
      * Shows `text` in the quotes' place and style (e.g. the page's "Begin?"); an empty string clears it.
      * @param {string} text
      */
