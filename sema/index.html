@@ -269,7 +269,7 @@
 </script>
 <script type="module">
 // Versioned URLs so browsers fetch new builds (as /flight/ does). scripts/publish-site.sh stamps V.
-const V = '202612141744';
+const V = '202612141749';
 const { default: init, Engine, build_id } = await import(`./pkg/mosque_ascii.js?v=${V}`);
 
 async function run() {
@@ -319,8 +319,21 @@ async function run() {
     measure();
     const c = Math.floor(window.innerWidth / charW);
     if (c !== cols || targetRows !== rows) { cols = c; rows = targetRows; engine.resize(cols, rows); }
+    placeQuote();
     if (!begun) display.innerHTML = engine.update(0); // keep the frozen frame fitted while waiting
   }
+  // Quotes start on row 2, unless the block (centred, up to MAX_WIDTH columns plus a blank margin) would reach the
+  // theme button horizontally, as on a phone: then they start on the first row fully below the button, plus one
+  // blank row (user, 2026-12-14).
+  const themeBtnEl = document.getElementById('theme');
+  function placeQuote() {
+    const blockW = Math.max(8, Math.min(engine.quote_max_width(), cols - 6));
+    const rightPx = (Math.floor((cols - blockW) / 2) + blockW + 1) * charW;
+    const btn = themeBtnEl.getBoundingClientRect();
+    const top = rightPx > btn.left ? Math.ceil(btn.bottom / charH) + 1 : 2;
+    engine.set_quote_top(top);
+  }
+  placeQuote();
   window.addEventListener('resize', refit);
   // Report the current setup in the console: `mosqueInfo()`.
   window.mosqueInfo = () => ({ rows, cols, fontPx: +fontPx.toFixed(2), fovDeg: engine.adjust_fov(0),

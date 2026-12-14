@@ -82,6 +82,14 @@ export class Engine {
         wasm.engine_pointer_up(this.__wbg_ptr);
     }
     /**
+     * The widest a quote's text block can be (columns), so the page can tell whether it reaches the button.
+     * @returns {number}
+     */
+    quote_max_width() {
+        const ret = wasm.engine_quote_max_width(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
      * @param {number} width
      * @param {number} height
      */
@@ -117,6 +125,13 @@ export class Engine {
         const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         wasm.engine_set_prompt(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
+     * First row of the quote block (and the "Begin?" prompt); the page lowers it to clear its theme button.
+     * @param {number} row
+     */
+    set_quote_top(row) {
+        wasm.engine_set_quote_top(this.__wbg_ptr, row);
     }
     /**
      * Seeds the quote shuffle (the page passes a random number so each visit has its own order).
