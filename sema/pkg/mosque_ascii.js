@@ -141,6 +141,16 @@ export class Engine {
         wasm.engine_set_seed(this.__wbg_ptr, seed);
     }
     /**
+     * Phone tilt since tilt was switched on, in radians: `forward` = top of the screen tipped down (away from the
+     * viewer), `right` = right edge dropped. Raises / swings the camera on top of the orbit (crate::camera).
+     * Pass (0, 0) to switch it off; the view eases back.
+     * @param {number} forward
+     * @param {number} right
+     */
+    set_tilt(forward, right) {
+        wasm.engine_set_tilt(this.__wbg_ptr, forward, right);
+    }
+    /**
      * Advances `dt` seconds and returns the frame as newline-separated rows.
      * @param {number} dt
      * @returns {string}
