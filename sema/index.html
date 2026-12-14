@@ -96,9 +96,26 @@
   // bypassing the mute switch on older devices
   var SILENCE_MP3 = 'data:audio/mpeg;base64,//uQxAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAACAAACcQCAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA//////////////////////////////////////////////////////////////////8AAABhTEFNRTMuMTAwA8MAAAAAAAAAABQgJAUHQQAB9AAAAnGMHkkIAAAAAAAAAAAAAAAAAAAAAAAA//sQxAADgnABGiAAQBCqgCRMAAgEAH///////////////7+n/9FTuQsQH//////2NG0jWUGlio5gLQTOtIoeR2WX////X4s9Atb/JRVCbBUpeRUq//////////////////9RUi0f2jn/+xDECgPCjAEQAABN4AAANIAAAAQVTEFNRTMuMTAw';
 
+  // Master fade (user, 2026-12-14): every sound goes through one gain that stays silent until the scene begins,
+  // then ramps to full over 5 s. The ramp starts when sound is actually playing (audio unlocked and the loops
+  // decoded), so a slow load can't eat into it.
+  var master = null, fadeSecs = 0, fadeStarted = false, playing = false;
+  function startFadeIfReady() {
+    if (fadeStarted || !fadeSecs || !master || !playing) return;
+    fadeStarted = true;
+    var t = ctx.currentTime;
+    master.gain.cancelScheduledValues(t);
+    master.gain.setValueAtTime(0, t);
+    master.gain.linearRampToValueAtTime(1, t + fadeSecs);
+  }
+  window.audioFadeIn = function(secs) { fadeSecs = secs; startFadeIfReady(); };
+
   function createCtx() {
     if (ctx) return;
     ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    master.gain.value = 0;
+    master.connect(ctx.destination);
     // Auto-resume if context gets interrupted (e.g. phone call, tab switch)
     ctx.onstatechange = function() {
       if (ctx.state === 'interrupted' || ctx.state === 'suspended') {
@@ -219,8 +236,10 @@
     }
 
     source.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(master);
     source.start(0);
+    playing = true;
+    startFadeIfReady();
 
     source.onended = function() { if (active[id] && active[id].source === source) delete active[id]; };
     active[id] = { source: source, gain: gain, volume: volume };
@@ -269,7 +288,7 @@
 </script>
 <script type="module">
 // Versioned URLs so browsers fetch new builds (as /flight/ does). scripts/publish-site.sh stamps V.
-const V = '202612141913';
+const V = '202612141921';
 const { default: init, Engine, build_id } = await import(`./pkg/mosque_ascii.js?v=${V}`);
 
 async function run() {
@@ -582,6 +601,7 @@ async function run() {
     e.preventDefault();
     begun = true;
     engine.set_prompt('');
+    window.audioFadeIn(5); // sound ramps in over 5 s from silence (user, 2026-12-14)
     document.body.classList.add('begun');
     last = performance.now();
     requestAnimationFrame(frame);
