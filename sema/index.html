@@ -269,7 +269,7 @@
 </script>
 <script type="module">
 // Versioned URLs so browsers fetch new builds (as /flight/ does). scripts/publish-site.sh stamps V.
-const V = '202612132310';
+const V = '202612141744';
 const { default: init, Engine, build_id } = await import(`./pkg/mosque_ascii.js?v=${V}`);
 
 async function run() {
@@ -277,7 +277,6 @@ async function run() {
   console.log('build:', build_id());
   const display = document.getElementById('display');
 
-  const isMobile = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   // Fixed rows (user, 2026-12-13): the number of text rows and the vertical field of view stay constant whatever
   // the window size; the font size follows the window height (font = height / rows) and the columns, and with them
   // the horizontal field of view, follow the width. +/- change the row count. Rows and field of view persist.
@@ -312,7 +311,8 @@ async function run() {
   engine.set_cell_aspect(cellH / cellW); // true cell shape (Courier New is 0.6 em wide, rows are 1 em)
   engine.set_seed(Math.floor(Math.random() * 4294967295)); // each visit shuffles the quotes differently
   const savedFov = parseFloat(store.get('mosque.fov'));
-  if (savedFov) { engine.set_fov(savedFov); } else if (isMobile) { engine.set_fov(70); }
+  // 35 deg vertical on every device, touch included (user, 2026-12-14); the engine's default.
+  if (savedFov) engine.set_fov(savedFov);
 
   let begun = false;
   function refit() {
