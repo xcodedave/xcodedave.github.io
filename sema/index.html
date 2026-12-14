@@ -33,7 +33,7 @@
   /* Light/dark toggle: a solid circle in the background colour (so the scene doesn't show behind it) holding an
      outline sun (in dark mode) or crescent (in light mode). */
   #theme {
-    position: fixed; top: 14px; right: 14px; z-index: 10;
+    position: fixed; top: 14px; right: 14px; z-index: 30; /* above #begin, so it works on the Begin screen */
     width: 34px; height: 34px; padding: 0; margin: 0;
     display: flex; align-items: center; justify-content: center;
     border: 1px solid var(--fg); border-radius: 50%;
@@ -288,7 +288,7 @@
 </script>
 <script type="module">
 // Versioned URLs so browsers fetch new builds (as /flight/ does). scripts/publish-site.sh stamps V.
-const V = '202612142024';
+const V = '202612142028';
 const { default: init, Engine, build_id } = await import(`./pkg/mosque_ascii.js?v=${V}`);
 
 async function run() {
@@ -392,12 +392,12 @@ async function run() {
 
   document.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey) return;
-    if (!begun) return; // everything waits for the first click
-    if (e.key === 'd' || e.key === 'D') {
+    if (e.key === 'd' || e.key === 'D') { // works on the Begin screen too
       toggleTheme();
       e.preventDefault();
       return;
     }
+    if (!begun) return; // everything else waits for the first click
     if (e.key === 'i' || e.key === 'I') {
       document.body.classList.toggle('show-info');
       showInfo();
