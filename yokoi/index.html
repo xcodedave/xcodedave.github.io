@@ -332,6 +332,40 @@
     }
     #info-popover button.cart-pick:hover { background: var(--chip-bg-hover); }
     #info-popover button.cart-pick:active { transform: scale(0.97); }
+    #info-popover .finish-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #info-popover .finish-row span { color: var(--popover-label); font-size: 11px; }
+    #info-popover #finish-blend { flex: 1; min-width: 0; margin: 0; }
+    #info-popover #finish-readout {
+      min-width: 3.2em;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #info-popover #finish-status { margin-top: 4px; min-height: 1.2em; font-size: 11px; color: var(--popover-label); }
+    #info-popover #recent-section { display: none; }
+    #info-popover #recent-section.has-items { display: block; }
+    #info-popover #recent-list { list-style: none; margin: 0; padding: 0; }
+    #info-popover #recent-list li { display: flex; align-items: center; gap: 4px; margin: 2px 0; }
+    #info-popover .recent-load {
+      flex: 1; min-width: 0; text-align: left;
+      font: 12px/1.3 -apple-system, system-ui, sans-serif;
+      padding: 5px 8px; border-radius: 6px;
+      border: 1px solid var(--chip-border);
+      background: var(--chip-bg); color: var(--chip-color);
+      cursor: pointer;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    #info-popover .recent-load:hover { background: var(--chip-bg-hover); }
+    #info-popover .recent-del {
+      font: 14px/1 -apple-system, system-ui, sans-serif;
+      width: 22px; height: 24px; padding: 0; border-radius: 6px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--popover-label); cursor: pointer;
+    }
+    #info-popover .recent-del:hover { background: var(--chip-bg-hover); color: var(--chip-color); }
   </style>
 
   <script>
@@ -372,7 +406,7 @@
       <tr><td>Start</td><td><kbd>Enter</kbd></td></tr>
       <tr><td>Select</td><td><kbd>Backspace</kbd></td></tr>
       <tr><td>Power</td><td><kbd>Tab</kbd></td></tr>
-      <tr><td>Mint / worn finish</td><td><kbd>M</kbd></td></tr>
+      <tr><td>Mint ⇄ worn (toggle)</td><td><kbd>M</kbd></td></tr>
     </table>
 
     <h3>Camera</h3>
@@ -380,6 +414,20 @@
       <tr><td>Orbit</td><td>Drag with mouse / one finger</td></tr>
       <tr><td>Zoom</td><td>Scroll wheel / pinch</td></tr>
     </table>
+
+    <h3>Finish</h3>
+    <div class="finish-row">
+      <span>Mint</span>
+      <input id="finish-blend" type="range" min="0" max="1" step="0.01" value="0" aria-label="Body finish: mint to worn">
+      <span>Worn</span>
+      <span id="finish-readout">0%</span>
+    </div>
+    <div id="finish-status" aria-live="polite"></div>
+
+    <div id="recent-section">
+      <h3>Recent cartridges</h3>
+      <ul id="recent-list"></ul>
+    </div>
 
     <h3>Load a cartridge</h3>
     <p>Drag a <code>.gb</code>, <code>.gbc</code>, or <code>.zip</code> file onto the page — the Game Boy reboots with the new ROM.</p>
@@ -517,6 +565,239 @@
     if (!('gpu' in navigator)) {
       document.body.classList.add('no-webgpu');
     }
+    // ─── Body finish slider (mint ⇄ worn) ──────────────────────────────────
+    // Rust is the source of truth: it calls gbFinishState on every change
+    // (slider, M key, load progress), so the slider, readout, status line
+    // and the persisted value all follow from that one hook. It must exist
+    // before wasm init (it is a wasm import), hence this classic script.
+    (function() {
+      var KEY = 'gb-finish-blend';
+      var slider = document.getElementById('finish-blend');
+      var readout = document.getElementById('finish-readout');
+      var status = document.getElementById('finish-status');
+      function clamp01(v) { return (isFinite(v) ? Math.min(1, Math.max(0, v)) : 0); }
+      function show(v) {
+        slider.value = String(v);
+        readout.textContent = Math.round(v * 100) + '%';
+      }
+      // Restore the saved blend into the slider right away; it is sent to
+      // wasm once init() resolves (module script below).
+      var saved = 0;
+      try {
+        var raw = localStorage.getItem(KEY);
+        if (raw !== null) saved = clamp01(parseFloat(raw));
+      } catch (e) {}
+      show(saved);
+      window.gbSavedFinishBlend = saved;
+      window.gbFinishState = function(blend, state) {
+        // f32 from wasm: round so 0.37 stays "0.37" in storage.
+        blend = Math.round(clamp01(blend) * 10000) / 10000;
+        show(blend);
+        try { localStorage.setItem(KEY, String(blend)); } catch (e) {}
+        status.textContent =
+          state === 'loading' ? 'Loading worn textures\u2026' :
+          state === 'error' ? 'Could not load worn textures \u2014 move the slider to retry.' : '';
+      };
+      slider.addEventListener('input', function() {
+        var v = clamp01(parseFloat(slider.value));
+        readout.textContent = Math.round(v * 100) + '%';
+        if (typeof window.gbSetFinishBlend === 'function') window.gbSetFinishBlend(v);
+      });
+      // Keep arrow keys / M on the slider away from the emulator's
+      // window-level key handlers.
+      ['keydown', 'keyup'].forEach(function(t) {
+        slider.addEventListener(t, function(e) { e.stopPropagation(); });
+      });
+    })();
+
+    // ─── Cartridge persistence + recent list (IndexedDB) ───────────────────
+    // Rust calls gbPersistRom / gbPersistCartPower / gbRestoreRom (wasm
+    // imports, so they must exist before init). Every storage access is
+    // best-effort: private mode, quota or a blocked DB must never break the
+    // page, so all failures degrade to "nothing stored".
+    //   DB 'gb-web' v1: 'kv' {cart -> {v,bytes,len,savedAt}},
+    //   'recent' (meta, keyPath id), 'roms' (id -> ArrayBuffer).
+    (function() {
+      var CAP = 8, POWER_KEY = 'gb-cart-power', RESTORE_TIMEOUT_MS = 2000;
+      var dbPromise = null;
+      function openDb() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise(function(resolve, reject) {
+          try {
+            var req = indexedDB.open('gb-web', 1);
+            req.onupgradeneeded = function() {
+              var db = req.result;
+              if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+              if (!db.objectStoreNames.contains('recent')) db.createObjectStore('recent', { keyPath: 'id' });
+              if (!db.objectStoreNames.contains('roms')) db.createObjectStore('roms');
+            };
+            req.onsuccess = function() { resolve(req.result); };
+            req.onerror = function() { reject(req.error); };
+            req.onblocked = function() { reject(new Error('blocked')); };
+          } catch (e) { reject(e); }
+        });
+        dbPromise.catch(function() { dbPromise = null; });
+        return dbPromise;
+      }
+      function txDone(tx) {
+        return new Promise(function(resolve, reject) {
+          tx.oncomplete = function() { resolve(); };
+          tx.onerror = tx.onabort = function() { reject(tx.error || new Error('tx failed')); };
+        });
+      }
+      function reqP(req) {
+        return new Promise(function(resolve, reject) {
+          req.onsuccess = function() { resolve(req.result); };
+          req.onerror = function() { reject(req.error); };
+        });
+      }
+
+      // Title from the cart header, 0x134..0x143: printable ASCII only,
+      // trailing padding / CGB flag stripped (same rule as gb-core).
+      function headerTitle(u8) {
+        var end = 0x144;
+        while (end > 0x134) {
+          var b = u8[end - 1];
+          if (b === 0 || b < 0x20 || b > 0x7E) end--; else break;
+        }
+        var t = '';
+        for (var i = 0x134; i < end; i++) t += String.fromCharCode(u8[i]);
+        t = t.trim();
+        return t || 'Untitled';
+      }
+      // Content identity: two FNV-1a 32-bit passes with different seeds,
+      // plus length. Not cryptographic; collisions only merge list entries.
+      function contentId(u8) {
+        var h1 = 0x811c9dc5, h2 = 0x9747b28c;
+        for (var i = 0; i < u8.length; i++) {
+          var c = u8[i];
+          h1 = Math.imul(h1 ^ c, 0x01000193);
+          h2 = Math.imul(h2 ^ c, 0x01000193);
+        }
+        return u8.length + '-' + (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16);
+      }
+
+      // ---- Recent list UI ----
+      var section = document.getElementById('recent-section');
+      var list = document.getElementById('recent-list');
+      var pop = document.getElementById('info-popover');
+      var infoBtn = document.getElementById('info-btn');
+      var chain = Promise.resolve();
+      function fmtSize(n) {
+        return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+      }
+      function render(items) {
+        while (list.firstChild) list.removeChild(list.firstChild);
+        items.forEach(function(it) {
+          var li = document.createElement('li');
+          var load = document.createElement('button');
+          load.type = 'button';
+          load.className = 'recent-load';
+          load.textContent = it.title + ' · ' + fmtSize(it.len);
+          load.title = it.title;
+          load.addEventListener('click', function() { loadRecent(it.id); });
+          var del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'recent-del';
+          del.textContent = '×';
+          del.setAttribute('aria-label', 'Remove ' + it.title + ' from recent cartridges');
+          del.addEventListener('click', function() { removeRecent(it.id); });
+          li.appendChild(load);
+          li.appendChild(del);
+          list.appendChild(li);
+        });
+        section.classList.toggle('has-items', items.length > 0);
+      }
+      function refresh() {
+        return openDb().then(function(db) {
+          return reqP(db.transaction('recent', 'readonly').objectStore('recent').getAll());
+        }).then(function(all) {
+          all.sort(function(a, b) { return b.savedAt - a.savedAt; });
+          render(all.slice(0, CAP));
+        }).catch(function() { render([]); });
+      }
+      function loadRecent(id) {
+        openDb().then(function(db) {
+          return reqP(db.transaction('roms', 'readonly').objectStore('roms').get(id));
+        }).then(function(buf) {
+          if (!(buf instanceof ArrayBuffer) || buf.byteLength < 0x150) throw new Error('bad entry');
+          if (typeof window.gbLoadCart !== 'function') {
+            console.warn('gbLoadCart not yet available — try again in a moment');
+            return;
+          }
+          // Same entry as the file picker, so the cart animation, label,
+          // forced power-off and recent-list bump are identical. Closing
+          // the panel reveals the animation.
+          pop.classList.remove('open');
+          infoBtn.setAttribute('aria-expanded', 'false');
+          window.gbLoadCart(new Uint8Array(buf));
+        }).catch(function(e) {
+          console.warn('recent cart load failed:', e);
+          removeRecent(id);
+        });
+      }
+      function removeRecent(id) {
+        chain = chain.then(function() {
+          return openDb().then(function(db) {
+            var tx = db.transaction(['recent', 'roms'], 'readwrite');
+            tx.objectStore('recent').delete(id);
+            tx.objectStore('roms').delete(id);
+            return txDone(tx);
+          });
+        }).catch(function() {}).then(refresh);
+      }
+
+      // ---- Persist (serialised so cap trimming never races) ----
+      window.gbPersistRom = function(u8) {
+        try {
+          if (!u8 || u8.length < 0x150) return;
+          // Loading a cart forces power off, so the stored "powered on with
+          // this cart" flag no longer applies.
+          try { localStorage.setItem(POWER_KEY, 'off'); } catch (e) {}
+          var buf = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+          var view = new Uint8Array(buf);
+          var id = contentId(view);
+          var meta = { id: id, title: headerTitle(view), len: view.length, savedAt: Date.now() };
+          chain = chain.then(function() {
+            return openDb().then(function(db) {
+              var tx = db.transaction(['kv', 'recent', 'roms'], 'readwrite');
+              tx.objectStore('kv').put({ v: 1, bytes: buf, len: view.length, savedAt: meta.savedAt }, 'cart');
+              tx.objectStore('roms').put(buf, id);
+              var recent = tx.objectStore('recent');
+              recent.put(meta);
+              recent.getAll().onsuccess = function(e) {
+                var all = e.target.result.sort(function(a, b) { return b.savedAt - a.savedAt; });
+                all.slice(CAP).forEach(function(old) {
+                  recent.delete(old.id);
+                  tx.objectStore('roms').delete(old.id);
+                });
+              };
+              return txDone(tx);
+            });
+          }).catch(function(e) { console.warn('cart persist failed:', e); }).then(refresh);
+        } catch (e) { console.warn('cart persist failed:', e); }
+      };
+      window.gbPersistCartPower = function(on) {
+        try { localStorage.setItem(POWER_KEY, on ? 'on' : 'off'); } catch (e) {}
+      };
+      // Resolves to the stored cart's Uint8Array, or null. Never rejects and
+      // never takes longer than RESTORE_TIMEOUT_MS: startup waits on this.
+      window.gbRestoreRom = function() {
+        var flag = null;
+        try { flag = localStorage.getItem(POWER_KEY); } catch (e) {}
+        if (flag !== 'on') return Promise.resolve(null);
+        var work = openDb().then(function(db) {
+          return reqP(db.transaction('kv', 'readonly').objectStore('kv').get('cart'));
+        }).then(function(rec) {
+          if (!rec || rec.v !== 1 || !(rec.bytes instanceof ArrayBuffer) || rec.bytes.byteLength < 0x150) return null;
+          return new Uint8Array(rec.bytes);
+        }).catch(function() { return null; });
+        var timeout = new Promise(function(resolve) { setTimeout(function() { resolve(null); }, RESTORE_TIMEOUT_MS); });
+        return Promise.race([work, timeout]);
+      };
+      refresh();
+    })();
+
     // Called from wasm (bridge.rs) when renderer start-up fails, so the
     // reason is visible on devices without a reachable console.
     window.gbShowFatal = function(message) {
@@ -810,7 +1091,7 @@
   </script>
 
   <script type="module">
-    import init, { gbSetTheme, gbLoadCart } from "./pkg/rust_gameboy.js";
+    import init, { gbSetTheme, gbLoadCart, gbSetFinishBlend } from "./pkg/rust_gameboy.js";
 
     // Stream-fetch the wasm so we can render a progress bar. The wasm
     // is large (~70 MB), so default `init()` — which kicks off its own
@@ -840,7 +1121,7 @@
     // instead of serving the cached 69 MB blob. Sourced from the
     // package version in pkg/package.json when present; falls back to a
     // build-time placeholder if not.
-    const WASM_CACHE_V = 'v0.1.7';
+    const WASM_CACHE_V = 'v0.1.8';
 
     async function fetchWasm() {
       const url = new URL('./pkg/rust_gameboy_bg.wasm', import.meta.url);
@@ -885,6 +1166,10 @@
       // <body> stashes a click handler that calls window.gbLoadCart, and
       // it's just a no-op warning until this assignment runs.
       window.gbLoadCart = gbLoadCart;
+      window.gbSetFinishBlend = gbSetFinishBlend;
+      // Restore the saved finish (buffered in wasm until the app exists;
+      // a non-zero value starts the worn fetch, clean meanwhile).
+      if (window.gbSavedFinishBlend > 0) gbSetFinishBlend(window.gbSavedFinishBlend);
       if (typeof window.gbApplyTheme === 'function') window.gbApplyTheme();
       hideLoader();
     } catch (e) {
